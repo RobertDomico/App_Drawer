@@ -1,0 +1,113 @@
+package com.example.appdrawer.data
+
+import android.content.Context
+import com.example.appdrawer.model.AppFolder
+import com.example.appdrawer.model.DrawerSettings
+import com.example.appdrawer.model.FolderPlacement
+import com.example.appdrawer.model.LaunchRecord
+import org.json.JSONArray
+import org.json.JSONObject
+
+class DrawerStorage(context: Context) {
+
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun loadFolders(): List<AppFolder> {
+        val raw = prefs.getString(KEY_FOLDERS, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList(array.length()) {
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    val id = obj.getString("id")
+                    val name = obj.getString("name")
+                    val keysJson = obj.optJSONArray("appKeys") ?: JSONArray()
+                    val keys = buildList(keysJson.length()) {
+                        for (j in 0 until keysJson.length()) {
+                            add(keysJson.getString(j))
+                        }
+                    }
+                    add(AppFolder(id = id, name = name, appKeys = keys))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveFolders(folders: List<AppFolder>) {
+        val array = JSONArray()
+        for (folder in folders) {
+            val obj = JSONObject().apply {
+                put("id", folder.id)
+                put("name", folder.name)
+                put("appKeys", JSONArray(folder.appKeys))
+            }
+            array.put(obj)
+        }
+        prefs.edit().putString(KEY_FOLDERS, array.toString()).apply()
+    }
+
+    fun loadSettings(): DrawerSettings {
+        val raw = prefs.getString(KEY_SETTINGS, null) ?: return DrawerSettings()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val columns = obj.optInt("columns", 5).coerceIn(4, 5)
+            val placementName = obj.optString("folderPlacement", FolderPlacement.TOP.name)
+            val placement = runCatching { FolderPlacement.valueOf(placementName) }
+                .getOrDefault(FolderPlacement.TOP)
+            val hideAppsInFolders = obj.optBoolean("hideAppsInFolders", true)
+            val showSuggestions = obj.optBoolean("showSuggestions", true)
+            DrawerSettings(
+                columns = columns,
+                folderPlacement = placement,
+                hideAppsInFolders = hideAppsInFolders,
+                showSuggestions = showSuggestions
+            )
+        }.getOrDefault(DrawerSettings())
+    }
+
+    fun saveSettings(settings: DrawerSettings) {
+        val obj = JSONObject().apply {
+            put("columns", settings.columns)
+            put("folderPlacement", settings.folderPlacement.name)
+            put("hideAppsInFolders", settings.hideAppsInFolders)
+            put("showSuggestions", settings.showSuggestions)
+        }
+        prefs.edit().putString(KEY_SETTINGS, obj.toString()).apply()
+    }
+
+    fun loadLaunchRecords(): Map<String, LaunchRecord> {
+        val raw = prefs.getString(KEY_LAUNCH_RECORDS, null) ?: return emptyMap()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildMap(array.length()) {
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    val appKey = obj.getString("appKey")
+                    val count = obj.optInt("count", 1)
+                    val lastLaunchedAt = obj.optLong("lastLaunchedAt", 0L)
+                    put(appKey, LaunchRecord(appKey, count, lastLaunchedAt))
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    fun saveLaunchRecords(records: Map<String, LaunchRecord>) {
+        val array = JSONArray()
+        for (record in records.values) {
+            val obj = JSONObject().apply {
+                put("appKey", record.appKey)
+                put("count", record.count)
+                put("lastLaunchedAt", record.lastLaunchedAt)
+            }
+            array.put(obj)
+        }
+        prefs.edit().putString(KEY_LAUNCH_RECORDS, array.toString()).apply()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "pixel_app_drawer_prefs"
+        private const val KEY_FOLDERS = "folders_v1"
+        private const val KEY_SETTINGS = "settings_v1"
+        private const val KEY_LAUNCH_RECORDS = "launch_records_v1"
+    }
+}

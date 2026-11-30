@@ -1,0 +1,65 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Soft ambient shadow beneath the folder -->
+    <path
+        android:fillColor="#1A1A73E8"
+        android:pathData="M36,44 L72,44 Q78,44 78,50 L78,70 Q78,76 72,76 L36,76 Q30,76 30,70 L30,50 Q30,44 36,44 Z" />
+
+    <!-- Folder back shell & top-left tab -->
+    <path
+        android:fillColor="#1967D2"
+        android:pathData="M30,39 Q30,34 35,34 L47.5,34 C50.5,34 51.5,39 54.5,39 L73,39 Q78,39 78,44 L78,68 Q78,74 72,74 L36,74 Q30,74 30,68 Z" />
+
+    <!-- Folder front body with Material Blue gradient -->
+    <path android:pathData="M36,42 L72,42 Q78,42 78,48 L78,68 Q78,74 72,74 L36,74 Q30,74 30,68 L30,48 Q30,42 36,42 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="30"
+                android:startY="42"
+                android:endX="78"
+                android:endY="74"
+                android:type="linear">
+                <item
+                    android:color="#4A8DF8"
+                    android:offset="0.0" />
+                <item
+                    android:color="#1A73E8"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle top highlight rim on front flap -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38FFFFFF"
+        android:strokeWidth="0.9"
+        android:pathData="M35.5,42.5 L72.5,42.5" />
+
+    <!-- 2x2 rounded app tiles inside the folder -->
+    <!-- Top-left tile -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M45.5,47 L49.5,47 Q52,47 52,49.5 L52,53.5 Q52,56 49.5,56 L45.5,56 Q43,56 43,53.5 L43,49.5 Q43,47 45.5,47 Z" />
+
+    <!-- Top-right tile -->
+    <path
+        android:fillColor="#E3F2FD"
+        android:pathData="M58.5,47 L62.5,47 Q65,47 65,49.5 L65,53.5 Q65,56 62.5,56 L58.5,56 Q56,56 56,53.5 L56,49.5 Q56,47 58.5,47 Z" />
+
+    <!-- Bottom-left tile -->
+    <path
+        android:fillColor="#E3F2FD"
+        android:pathData="M45.5,60 L49.5,60 Q52,60 52,62.5 L52,66.5 Q52,69 49.5,69 L45.5,69 Q43,69 43,66.5 L43,62.5 Q43,60 45.5,60 Z" />
+
+    <!-- Bottom-right tile -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M58.5,60 L62.5,60 Q65,60 65,62.5 L65,66.5 Q65,69 62.5,69 L58.5,69 Q56,69 56,66.5 L56,62.5 Q56,60 58.5,60 Z" />
+
+</vector>

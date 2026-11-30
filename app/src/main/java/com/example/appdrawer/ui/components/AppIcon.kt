@@ -1,0 +1,292 @@
+package com.example.appdrawer.ui.components
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.appdrawer.R
+import com.example.appdrawer.data.AppRepository
+import com.example.appdrawer.model.AppEntry
+import com.example.appdrawer.model.DrawerItem
+
+@Composable
+fun AppIconImage(
+    app: AppEntry,
+    repository: AppRepository,
+    size: Dp,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val sizePx = with(density) { size.roundToPx().coerceAtLeast(96) }
+    var bitmap by remember(app.key) { mutableStateOf<ImageBitmap?>(repository.getCachedIcon(app.key)) }
+
+    LaunchedEffect(app.key, sizePx) {
+        if (bitmap == null) {
+            bitmap = repository.loadIcon(app, sizePx)
+        }
+    }
+
+    val currentBitmap = bitmap
+    if (currentBitmap != null) {
+        Image(
+            bitmap = currentBitmap,
+            contentDescription = app.label,
+            filterQuality = FilterQuality.Medium,
+            modifier = modifier.size(size)
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+        )
+    }
+}
+
+@Composable
+fun FolderPreviewIcon(
+    apps: List<AppEntry>,
+    repository: AppRepository,
+    size: Dp,
+    modifier: Modifier = Modifier
+) {
+    val previewApps = remember(apps) { apps.take(4) }
+    val miniIconSize = size * 0.32f
+    val innerGap = size * 0.06f
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                shape = CircleShape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        if (previewApps.isEmpty()) {
+            Icon(
+                painter = painterResource(R.drawable.ic_folder),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.size(size * 0.46f)
+            )
+        } else {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(innerGap),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(innerGap)) {
+                    MiniFolderSlot(previewApps.getOrNull(0), repository, miniIconSize)
+                    MiniFolderSlot(previewApps.getOrNull(1), repository, miniIconSize)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(innerGap)) {
+                    MiniFolderSlot(previewApps.getOrNull(2), repository, miniIconSize)
+                    MiniFolderSlot(previewApps.getOrNull(3), repository, miniIconSize)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniFolderSlot(
+    app: AppEntry?,
+    repository: AppRepository,
+    size: Dp
+) {
+    if (app != null) {
+        AppIconImage(
+            app = app,
+            repository = repository,
+            size = size
+        )
+    } else {
+        Spacer(modifier = Modifier.size(size))
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AppGridTile(
+    app: AppEntry,
+    repository: AppRepository,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 52.dp
+) {
+    val haptic = LocalHapticFeedback.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                }
+            )
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        AppIconImage(
+            app = app,
+            repository = repository,
+            size = iconSize
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = app.label,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 12.sp,
+                lineHeight = 15.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun FolderGridTile(
+    folderItem: DrawerItem.Folder,
+    repository: AppRepository,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 52.dp
+) {
+    val haptic = LocalHapticFeedback.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onLongClick()
+                }
+            )
+            .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        FolderPreviewIcon(
+            apps = folderItem.apps,
+            repository = repository,
+            size = iconSize
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = folderItem.folder.name,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 12.sp,
+                lineHeight = 15.sp
+            ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF1A1C1E)
+@Composable
+private fun LauncherIconPreview() {
+    Row(
+        modifier = Modifier.padding(24.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Standard Pixel circular adaptive icon
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .clip(CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_background),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(72.dp)
+                    .scale(1.5f)
+            )
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = "App Drawer icon",
+                modifier = Modifier
+                    .size(72.dp)
+                    .scale(1.5f)
+            )
+        }
+
+        // Pixel Material You monochrome themed icon preview
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFD3E3FD)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_monochrome),
+                contentDescription = "Themed icon",
+                colorFilter = ColorFilter.tint(Color(0xFF041E49)),
+                modifier = Modifier
+                    .size(72.dp)
+                    .scale(1.5f)
+            )
+        }
+    }
+}
