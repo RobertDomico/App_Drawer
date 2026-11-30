@@ -1,0 +1,312 @@
+package com.example.appdrawer.ui.components
+
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
+
+@Stable
+class GridDragDropState(
+    val lazyGridState: LazyGridState,
+    private val haptic: HapticFeedback,
+    private val touchSlopPx: Float,
+    private val edgeScrollZonePx: Float,
+    private val maxScrollStepPx: Float,
+) {
+    var headerItemCount: Int = 0
+    var itemCount: Int = 0
+    var canDragCallback: (dataIndex: Int) -> Boolean = { true }
+    var canDropCallback: (dataIndex: Int) -> Boolean = { true }
+    var onMoveCallback: (fromIndex: Int, toIndex: Int) -> Unit = { _, _ -> }
+    var onLongPressWithoutDragCallback: (dataIndex: Int) -> Unit = {}
+
+    var draggingKey by mutableStateOf<Any?>(null)
+        private set
+
+    var draggingDataIndex by mutableStateOf<Int?>(null)
+        private set
+
+    var pointerPosition by mutableStateOf(Offset.Zero)
+        private set
+
+    var grabOffset by mutableStateOf(Offset.Zero)
+        private set
+
+    var draggedItemSize by mutableStateOf(IntSize.Zero)
+        private set
+
+    var autoScrollSpeed by mutableFloatStateOf(0f)
+        private set
+
+    private var startPointerPosition: Offset = Offset.Zero
+    private var hasDraggedBeyondSlop: Boolean = false
+
+    val isDragging: Boolean
+        get() = draggingKey != null
+
+    fun onDragStart(offset: Offset) {
+        val layoutInfo = lazyGridState.layoutInfo
+        val beforePadding = layoutInfo.beforeContentPadding
+        val hit = findItemAt(
+            x = offset.x,
+            y = offset.y - beforePadding,
+            items = layoutInfo.visibleItemsInfo,
+            insetFraction = 0f,
+        ) ?: return
+
+        val dataIdx = hit.index - headerItemCount
+        if (dataIdx !in 0 until itemCount) return
+
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (!canDragCallback(dataIdx)) {
+            onLongPressWithoutDragCallback(dataIdx)
+            return
+        }
+
+        draggingKey = hit.key
+        draggingDataIndex = dataIdx
+        startPointerPosition = offset
+        pointerPosition = offset
+        val itemTopLeft = Offset(
+            x = hit.offset.x.toFloat(),
+            y = (hit.offset.y + beforePadding).toFloat(),
+        )
+        grabOffset = offset - itemTopLeft
+        draggedItemSize = hit.size
+        hasDraggedBeyondSlop = false
+        autoScrollSpeed = 0f
+    }
+
+    fun onDrag(dragAmount: Offset) {
+        if (draggingKey == null) return
+        pointerPosition += dragAmount
+        if (!hasDraggedBeyondSlop && (pointerPosition - startPointerPosition).getDistance() > touchSlopPx) {
+            hasDraggedBeyondSlop = true
+        }
+        if (hasDraggedBeyondSlop) {
+            checkForSwapAtCurrentPointer()
+            updateAutoScrollSpeed()
+        }
+    }
+
+    fun onDragEnd() {
+        val wasDrag = hasDraggedBeyondSlop
+        val dataIdx = draggingDataIndex
+        reset()
+        if (!wasDrag && dataIdx != null && dataIdx in 0 until itemCount) {
+            onLongPressWithoutDragCallback(dataIdx)
+        }
+    }
+
+    fun onDragCancel() {
+        reset()
+    }
+
+    fun checkForSwapAtCurrentPointer() {
+        val currentKey = draggingKey ?: return
+        val currentDataIdx = draggingDataIndex ?: return
+        val layoutInfo = lazyGridState.layoutInfo
+        val target = findItemAt(
+            x = pointerPosition.x,
+            y = pointerPosition.y - layoutInfo.beforeContentPadding,
+            items = layoutInfo.visibleItemsInfo,
+            insetFraction = 0.14f,
+        ) ?: return
+
+        if (target.key == currentKey) return
+        val targetDataIdx = target.index - headerItemCount
+        if (
+            targetDataIdx !in 0 until itemCount ||
+            targetDataIdx == currentDataIdx ||
+            !canDropCallback(targetDataIdx)
+        ) {
+            return
+        }
+
+        onMoveCallback(currentDataIdx, targetDataIdx)
+        draggingDataIndex = targetDataIdx
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    private fun updateAutoScrollSpeed() {
+        val viewportHeight = lazyGridState.layoutInfo.viewportSize.height.toFloat()
+        if (viewportHeight <= 0f) {
+            autoScrollSpeed = 0f
+            return
+        }
+        val y = pointerPosition.y
+        autoScrollSpeed = when {
+            y < edgeScrollZonePx -> {
+                val factor = ((edgeScrollZonePx - y) / edgeScrollZonePx).coerceIn(0f, 1f)
+                -maxScrollStepPx * factor
+            }
+
+            y > viewportHeight - edgeScrollZonePx -> {
+                val factor = ((y - (viewportHeight - edgeScrollZonePx)) / edgeScrollZonePx)
+                    .coerceIn(0f, 1f)
+                maxScrollStepPx * factor
+            }
+
+            else -> 0f
+        }
+    }
+
+    private fun findItemAt(
+        x: Float,
+        y: Float,
+        items: List<LazyGridItemInfo>,
+        insetFraction: Float,
+    ): LazyGridItemInfo? {
+        for (item in items) {
+            if (item.index < headerItemCount) continue
+            val insetX = item.size.width * insetFraction
+            val insetY = item.size.height * insetFraction
+            val left = item.offset.x + insetX
+            val right = item.offset.x + item.size.width - insetX
+            val top = item.offset.y + insetY
+            val bottom = item.offset.y + item.size.height - insetY
+            if (x in left..right && y in top..bottom) {
+                return item
+            }
+        }
+        return null
+    }
+
+    private fun reset() {
+        draggingKey = null
+        draggingDataIndex = null
+        autoScrollSpeed = 0f
+        hasDraggedBeyondSlop = false
+    }
+}
+
+@Composable
+fun rememberGridDragDropState(
+    lazyGridState: LazyGridState,
+    headerItemCount: Int,
+    itemCount: Int,
+    onMove: (fromIndex: Int, toIndex: Int) -> Unit,
+    onLongPressWithoutDrag: (dataIndex: Int) -> Unit,
+    canDrag: (dataIndex: Int) -> Boolean = { true },
+    canDrop: (dataIndex: Int) -> Boolean = { true },
+): GridDragDropState {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val viewConfig = LocalViewConfiguration.current
+    val edgeScrollZonePx = with(density) { 64.dp.toPx() }
+    val maxScrollStepPx = with(density) { 18.dp.toPx() }
+
+    val state = remember(lazyGridState) {
+        GridDragDropState(
+            lazyGridState = lazyGridState,
+            haptic = haptic,
+            touchSlopPx = viewConfig.touchSlop,
+            edgeScrollZonePx = edgeScrollZonePx,
+            maxScrollStepPx = maxScrollStepPx,
+        )
+    }
+
+    state.headerItemCount = headerItemCount
+    state.itemCount = itemCount
+    state.canDragCallback = canDrag
+    state.canDropCallback = canDrop
+    state.onMoveCallback = onMove
+    state.onLongPressWithoutDragCallback = onLongPressWithoutDrag
+
+    LaunchedEffect(state.draggingKey) {
+        if (state.draggingKey != null) {
+            while (true) {
+                val speed = state.autoScrollSpeed
+                if (speed != 0f) {
+                    lazyGridState.scrollBy(speed)
+                    state.checkForSwapAtCurrentPointer()
+                }
+                delay(16.milliseconds)
+            }
+        }
+    }
+
+    return state
+}
+
+fun Modifier.gridDragDropGesture(
+    dragDropState: GridDragDropState,
+    enabled: Boolean = true,
+): Modifier {
+    if (!enabled) return this
+    return this.pointerInput(dragDropState) {
+        detectDragGesturesAfterLongPress(
+            onDragStart = { offset -> dragDropState.onDragStart(offset) },
+            onDrag = { change, dragAmount ->
+                change.consume()
+                dragDropState.onDrag(dragAmount)
+            },
+            onDragEnd = { dragDropState.onDragEnd() },
+            onDragCancel = { dragDropState.onDragCancel() },
+        )
+    }
+}
+
+@Composable
+fun DragOverlayItem(
+    dragDropState: GridDragDropState,
+    content: @Composable () -> Unit,
+) {
+    if (!dragDropState.isDragging) return
+    val density = LocalDensity.current
+    val size = dragDropState.draggedItemSize
+    if (size.width <= 0 || size.height <= 0) return
+
+    val widthDp = with(density) { size.width.toDp() }
+    val heightDp = with(density) { size.height.toDp() }
+    val topLeft = dragDropState.pointerPosition - dragDropState.grabOffset
+
+    Box(
+        modifier = Modifier
+            .offset { IntOffset(topLeft.x.roundToInt(), topLeft.y.roundToInt()) }
+            .size(width = widthDp, height = heightDp)
+            .graphicsLayer {
+                scaleX = 1.08f
+                scaleY = 1.08f
+                alpha = 0.96f
+            },
+    ) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
+            shadowElevation = 10.dp,
+            tonalElevation = 4.dp,
+        ) {
+            content()
+        }
+    }
+}
