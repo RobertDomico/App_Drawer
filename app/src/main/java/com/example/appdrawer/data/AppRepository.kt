@@ -6,8 +6,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Matrix
-import android.graphics.Path
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
@@ -17,10 +19,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.graphics.get
 import com.example.appdrawer.model.AppEntry
+import com.example.appdrawer.model.IconShape
+import com.example.appdrawer.model.createAndroidPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Collator
+import kotlin.math.roundToInt
 
 class AppRepository(private val context: Context) {
 
@@ -38,7 +44,7 @@ class AppRepository(private val context: Context) {
         }
         val resolveInfos = packageManager.queryIntentActivities(
             launcherIntent,
-            PackageManager.ResolveInfoFlags.of(0)
+            PackageManager.ResolveInfoFlags.of(0),
         )
 
         val selfPackage = context.packageName
@@ -66,8 +72,8 @@ class AppRepository(private val context: Context) {
                     key = key,
                     packageName = pkg,
                     activityName = activityName,
-                    label = label
-                )
+                    label = label,
+                ),
             )
         }
 
@@ -78,20 +84,28 @@ class AppRepository(private val context: Context) {
         apps
     }
 
-    fun getCachedIcon(appKey: String): ImageBitmap? = iconCache[appKey]
+    private fun cacheKey(appKey: String, iconShape: IconShape): String = "${iconShape.name}:$appKey"
 
-    suspend fun loadIcon(app: AppEntry, sizePx: Int): ImageBitmap? {
-        iconCache[app.key]?.let { return it }
+    fun getCachedIcon(appKey: String, iconShape: IconShape): ImageBitmap? =
+        iconCache[cacheKey(appKey, iconShape)]
+
+    suspend fun loadIcon(app: AppEntry, iconShape: IconShape, sizePx: Int): ImageBitmap? {
+        val key = cacheKey(app.key, iconShape)
+        iconCache[key]?.let { return it }
         return withContext(Dispatchers.IO) {
-            iconCache[app.key]?.let { return@withContext it }
+            iconCache[key]?.let { return@withContext it }
             val drawable = runCatching {
                 packageManager.getActivityIcon(ComponentName(app.packageName, app.activityName))
             }.getOrNull() ?: runCatching {
                 packageManager.getApplicationIcon(app.packageName)
             }.getOrNull() ?: return@withContext null
 
-            val bitmap = renderIconBitmap(drawable, sizePx.coerceIn(72, 192))
-            iconCache.put(app.key, bitmap)
+            val bitmap = renderShapedIconBitmap(
+                drawable = drawable.mutate(),
+                iconShape = iconShape,
+                sizePx = sizePx.coerceIn(96, 192),
+            )
+            iconCache.put(key, bitmap)
             bitmap
         }
     }
@@ -109,7 +123,7 @@ class AppRepository(private val context: Context) {
         val launched = runCatching {
             context.startActivity(explicitIntent)
             true
-        }.getOrDefault(false)
+        }.getOrDefault(defaultValue = false)
 
         if (launched) return true
 
@@ -118,7 +132,7 @@ class AppRepository(private val context: Context) {
         return runCatching {
             context.startActivity(fallback)
             true
-        }.getOrDefault(false)
+        }.getOrDefault(defaultValue = false)
     }
 
     fun openAppInfo(packageName: String) {
@@ -137,25 +151,119 @@ class AppRepository(private val context: Context) {
         runCatching { context.startActivity(intent) }
     }
 
-    private fun renderIconBitmap(drawable: Drawable, sizePx: Int): ImageBitmap {
-        if (drawable is AdaptiveIconDrawable) {
-            val bitmap = createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            val mask = Path(drawable.iconMask)
-            val scaleMatrix = Matrix().apply {
-                setScale(sizePx / ADAPTIVE_MASK_SIZE, sizePx / ADAPTIVE_MASK_SIZE)
-            }
-            mask.transform(scaleMatrix)
-            canvas.clipPath(mask)
-            drawable.setBounds(0, 0, sizePx, sizePx)
-            drawable.draw(canvas)
-            return bitmap.asImageBitmap()
+    /**
+     * Forces every icon (both AdaptiveIconDrawable and legacy non-adaptive Drawables)
+     * into the uniform Pixel icon shape with anti-aliased edges, matching Pixel Launcher.
+     */
+    private fun renderShapedIconBitmap(
+        drawable: Drawable,
+        iconShape: IconShape,
+        sizePx: Int,
+    ): ImageBitmap {
+        val output = createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        val maskPath = iconShape.createAndroidPath(sizePx.toFloat())
+
+        // 1. Draw anti-aliased destination mask
+        val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
         }
-        return drawable.toBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888).asImageBitmap()
+        canvas.drawPath(maskPath, maskPaint)
+
+        // 2. Composite icon content inside mask using SRC_IN for smooth anti-aliased edges
+        val srcInPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+        }
+        val saveCount = canvas.saveLayer(0f, 0f, sizePx.toFloat(), sizePx.toFloat(), srcInPaint)
+
+        if (drawable is AdaptiveIconDrawable) {
+            // Draw white fallback backing in case an adaptive icon omits or has transparent background
+            canvas.drawColor(Color.WHITE)
+            // Adaptive icon layers span 108dp while visible mask spans 72dp (25% extra bleed per side)
+            val extra = (sizePx * AdaptiveIconDrawable.getExtraInsetFraction()).roundToInt()
+            drawable.background?.let { bg ->
+                bg.setBounds(-extra, -extra, sizePx + extra, sizePx + extra)
+                bg.draw(canvas)
+            }
+            drawable.foreground?.let { fg ->
+                fg.setBounds(-extra, -extra, sizePx + extra, sizePx + extra)
+                fg.draw(canvas)
+            }
+        } else {
+            drawWrappedLegacyIcon(canvas, drawable, sizePx)
+        }
+
+        canvas.restoreToCount(saveCount)
+        return output.asImageBitmap()
+    }
+
+    /**
+     * Wraps legacy (non-adaptive) icons inside a uniform shaped plate just like Pixel Launcher's
+     * BaseIconFactory: full-bleed opaque icons fill the shape edge-to-edge, while transparent
+     * custom-shaped icons are centered cleanly on a solid backing plate.
+     */
+    private fun drawWrappedLegacyIcon(
+        canvas: Canvas,
+        drawable: Drawable,
+        sizePx: Int,
+    ) {
+        val raw = drawable.toBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val isFullBleed = isOpaqueFullBleed(raw)
+
+        if (isFullBleed) {
+            canvas.drawBitmap(raw, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            return
+        }
+
+        // Choose a clean white backing (or subtle dark backing if the legacy icon is nearly pure white)
+        val backingColor = if (isMostlyWhiteIcon(raw)) Color.rgb(44, 47, 51) else Color.WHITE
+        canvas.drawColor(backingColor)
+
+        // Scale non-adaptive artwork cleanly into the safe zone (~70% of visible icon diameter)
+        val inset = (sizePx * 0.15f).roundToInt()
+        drawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
+        drawable.draw(canvas)
+    }
+
+    private fun isOpaqueFullBleed(bitmap: Bitmap): Boolean {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w < 8 || h < 8) return false
+        val margin = (minOf(w, h) * 0.08f).roundToInt().coerceAtLeast(1)
+        val samplePoints = arrayOf(
+            margin to margin,
+            (w - 1 - margin) to margin,
+            margin to (h - 1 - margin),
+            (w - 1 - margin) to (h - 1 - margin),
+        )
+        return samplePoints.all { (x, y) -> Color.alpha(bitmap[x, y]) >= 245 }
+    }
+
+    private fun isMostlyWhiteIcon(bitmap: Bitmap): Boolean {
+        val step = (bitmap.width / 16).coerceAtLeast(1)
+        var opaqueCount = 0
+        var brightCount = 0
+        var y = 0
+        while (y < bitmap.height) {
+            var x = 0
+            while (x < bitmap.width) {
+                val pixel = bitmap[x, y]
+                if (Color.alpha(pixel) > 128) {
+                    opaqueCount++
+                    val lum = (0.299f * Color.red(pixel) +
+                        0.587f * Color.green(pixel) +
+                        0.114f * Color.blue(pixel)) / 255f
+                    if (lum > 0.88f) brightCount++
+                }
+                x += step
+            }
+            y += step
+        }
+        return opaqueCount > 0 && (brightCount.toFloat() / opaqueCount) > 0.85f
     }
 
     companion object {
         private const val MAX_CACHE_BYTES = 24 * 1024 * 1024
-        private const val ADAPTIVE_MASK_SIZE = 100f
     }
 }

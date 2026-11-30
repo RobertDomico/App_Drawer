@@ -1,8 +1,12 @@
 package com.example.appdrawer.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,7 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -27,10 +33,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +57,8 @@ import com.example.appdrawer.model.AppEntry
 import com.example.appdrawer.model.AppFolder
 import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.FolderPlacement
+import com.example.appdrawer.model.IconShape
+import com.example.appdrawer.model.toComposeShape
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,10 +70,14 @@ fun FolderAppPickerSheet(
     allApps: List<AppEntry>,
     initialSelectedKeys: Set<String>,
     repository: AppRepository,
+    iconShape: IconShape,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, selectedKeys: List<String>) -> Unit
+    onConfirm: (name: String, selectedKeys: List<String>) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     var folderName by remember(initialName) { mutableStateOf(initialName) }
     var filterQuery by remember { mutableStateOf("") }
     var selectedKeys by remember(initialSelectedKeys) { mutableStateOf(initialSelectedKeys) }
@@ -78,7 +92,6 @@ fun FolderAppPickerSheet(
                     it.packageName.contains(q, ignoreCase = true)
             }
         }
-        // Keep initially selected apps near the top for easy editing
         if (filterQuery.isBlank() && initialSelectedKeys.isNotEmpty()) {
             filtered.sortedByDescending { it.key in initialSelectedKeys }
         } else {
@@ -88,29 +101,29 @@ fun FolderAppPickerSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState
+        sheetState = sheetState,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.86f)
-                .navigationBarsPadding()
+                .navigationBarsPadding(),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Button(
                     onClick = { onConfirm(folderName, selectedKeys.toList()) },
-                    enabled = !showNameInput || folderName.isNotBlank()
+                    enabled = !showNameInput || folderName.isNotBlank(),
                 ) {
                     val countSuffix = if (selectedKeys.isNotEmpty()) " (${selectedKeys.size})" else ""
                     Text("$confirmLabel$countSuffix")
@@ -129,7 +142,7 @@ fun FolderAppPickerSheet(
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
+                        .padding(horizontal = 20.dp),
                 )
                 Spacer(modifier = Modifier.height(10.dp))
             }
@@ -142,7 +155,7 @@ fun FolderAppPickerSheet(
                 leadingIcon = {
                     Icon(
                         painter = painterResource(R.drawable.ic_search),
-                        contentDescription = null
+                        contentDescription = null,
                     )
                 },
                 trailingIcon = if (filterQuery.isNotEmpty()) {
@@ -150,7 +163,7 @@ fun FolderAppPickerSheet(
                         IconButton(onClick = { filterQuery = "" }) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_close),
-                                contentDescription = "Clear filter"
+                                contentDescription = "Clear filter",
                             )
                         }
                     }
@@ -158,7 +171,7 @@ fun FolderAppPickerSheet(
                 shape = RoundedCornerShape(28.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = 20.dp),
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -167,11 +180,11 @@ fun FolderAppPickerSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(bottom = 16.dp)
+                contentPadding = PaddingValues(bottom = 16.dp),
             ) {
                 items(
                     items = displayedApps,
-                    key = { it.key }
+                    key = { it.key },
                 ) { app ->
                     val isChecked = app.key in selectedKeys
                     Row(
@@ -185,12 +198,13 @@ fun FolderAppPickerSheet(
                                 }
                             }
                             .padding(horizontal = 20.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AppIconImage(
                             app = app,
                             repository = repository,
-                            size = 40.dp
+                            size = 40.dp,
+                            iconShape = iconShape,
                         )
                         Spacer(modifier = Modifier.width(14.dp))
                         Text(
@@ -198,7 +212,7 @@ fun FolderAppPickerSheet(
                             style = MaterialTheme.typography.bodyLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
                         )
                         Checkbox(
                             checked = isChecked,
@@ -208,7 +222,160 @@ fun FolderAppPickerSheet(
                                 } else {
                                     selectedKeys - app.key
                                 }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HiddenAppsSheet(
+    allApps: List<AppEntry>,
+    hiddenAppKeys: Set<String>,
+    repository: AppRepository,
+    iconShape: IconShape,
+    onDismiss: () -> Unit,
+    onToggleAppHidden: (appKey: String, hidden: Boolean) -> Unit,
+    onUnhideAll: () -> Unit,
+) {
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    var filterQuery by remember { mutableStateOf("") }
+    val initialHidden = remember { hiddenAppKeys }
+
+    val displayedApps = remember(allApps, filterQuery, initialHidden) {
+        val filtered = if (filterQuery.isBlank()) {
+            allApps
+        } else {
+            val q = filterQuery.trim()
+            allApps.filter {
+                it.label.contains(q, ignoreCase = true) ||
+                    it.packageName.contains(q, ignoreCase = true)
+            }
+        }
+        if (filterQuery.isBlank() && initialHidden.isNotEmpty()) {
+            filtered.sortedByDescending { it.key in initialHidden }
+        } else {
+            filtered
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.86f)
+                .navigationBarsPadding(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Hidden apps",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Toggle apps to hide from your drawer",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (hiddenAppKeys.isNotEmpty()) {
+                    TextButton(onClick = onUnhideAll) {
+                        Text("Unhide all")
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = filterQuery,
+                onValueChange = { filterQuery = it },
+                placeholder = { Text("Filter apps") },
+                singleLine = true,
+                leadingIcon = {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_search),
+                        contentDescription = null,
+                    )
+                },
+                trailingIcon = if (filterQuery.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { filterQuery = "" }) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_close),
+                                contentDescription = "Clear filter",
+                            )
+                        }
+                    }
+                } else null,
+                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(bottom = 16.dp),
+            ) {
+                items(
+                    items = displayedApps,
+                    key = { it.key },
+                ) { app ->
+                    val isHidden = app.key in hiddenAppKeys
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleAppHidden(app.key, !isHidden) }
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppIconImage(
+                            app = app,
+                            repository = repository,
+                            size = 40.dp,
+                            iconShape = iconShape,
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = app.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (isHidden) {
+                                Text(
+                                    text = "Hidden",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
                             }
+                        }
+                        Switch(
+                            checked = isHidden,
+                            onCheckedChange = { checked -> onToggleAppHidden(app.key, checked) },
                         )
                     }
                 }
@@ -224,27 +391,34 @@ fun AppOptionsSheet(
     containingFolder: AppFolder?,
     hasAnyFolders: Boolean,
     repository: AppRepository,
+    iconShape: IconShape,
     onDismiss: () -> Unit,
     onAddOrMoveToFolder: () -> Unit,
     onCreateFolderWithApp: () -> Unit,
     onRemoveFromFolder: () -> Unit,
+    onHideApp: () -> Unit,
     onAppInfo: () -> Unit,
-    onUninstall: () -> Unit
+    onUninstall: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp)
+                .padding(bottom = 16.dp),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                AppIconImage(app = app, repository = repository, size = 44.dp)
+                AppIconImage(
+                    app = app,
+                    repository = repository,
+                    size = 44.dp,
+                    iconShape = iconShape,
+                )
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -252,14 +426,14 @@ fun AppOptionsSheet(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = app.packageName,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -272,7 +446,7 @@ fun AppOptionsSheet(
                 SheetActionRow(
                     iconRes = R.drawable.ic_remove_circle,
                     title = "Remove from \"${containingFolder.name}\"",
-                    onClick = onRemoveFromFolder
+                    onClick = onRemoveFromFolder,
                 )
             }
 
@@ -280,27 +454,33 @@ fun AppOptionsSheet(
                 SheetActionRow(
                     iconRes = R.drawable.ic_folder,
                     title = if (containingFolder != null) "Move to another folder" else "Add to folder",
-                    onClick = onAddOrMoveToFolder
+                    onClick = onAddOrMoveToFolder,
                 )
             }
 
             SheetActionRow(
                 iconRes = R.drawable.ic_create_new_folder,
                 title = "Create new folder with app",
-                onClick = onCreateFolderWithApp
+                onClick = onCreateFolderWithApp,
+            )
+
+            SheetActionRow(
+                iconRes = R.drawable.ic_visibility_off,
+                title = "Hide app",
+                onClick = onHideApp,
             )
 
             SheetActionRow(
                 iconRes = R.drawable.ic_info,
                 title = "App info",
-                onClick = onAppInfo
+                onClick = onAppInfo,
             )
 
             SheetActionRow(
                 iconRes = R.drawable.ic_delete,
                 title = "Uninstall",
                 tint = MaterialTheme.colorScheme.error,
-                onClick = onUninstall
+                onClick = onUninstall,
             )
         }
     }
@@ -314,16 +494,17 @@ fun PickFolderSheet(
     allAppsByKey: Map<String, AppEntry>,
     currentFolderId: String?,
     repository: AppRepository,
+    iconShape: IconShape,
     onDismiss: () -> Unit,
     onSelectFolder: (AppFolder) -> Unit,
-    onCreateNewFolder: () -> Unit
+    onCreateNewFolder: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp)
+                .padding(bottom = 16.dp),
         ) {
             Text(
                 text = if (currentFolderId != null) {
@@ -333,7 +514,7 @@ fun PickFolderSheet(
                 },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
 
             val candidateFolders = remember(folders, currentFolderId) {
@@ -341,7 +522,7 @@ fun PickFolderSheet(
             }
 
             LazyColumn(
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 items(candidateFolders, key = { it.id }) { folder ->
                     val folderApps = remember(folder.appKeys, allAppsByKey) {
@@ -352,24 +533,25 @@ fun PickFolderSheet(
                             .fillMaxWidth()
                             .clickable { onSelectFolder(folder) }
                             .padding(horizontal = 24.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         FolderPreviewIcon(
                             apps = folderApps,
                             repository = repository,
-                            size = 42.dp
+                            size = 42.dp,
+                            iconShape = iconShape,
                         )
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = folder.name,
                                 style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
                             )
                             Text(
                                 text = "${folderApps.size} ${if (folderApps.size == 1) "app" else "apps"}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -379,7 +561,7 @@ fun PickFolderSheet(
                     SheetActionRow(
                         iconRes = R.drawable.ic_create_new_folder,
                         title = "New folder",
-                        onClick = onCreateNewFolder
+                        onClick = onCreateNewFolder,
                     )
                 }
             }
@@ -393,25 +575,31 @@ fun FolderOptionsSheet(
     folder: AppFolder,
     folderApps: List<AppEntry>,
     repository: AppRepository,
+    iconShape: IconShape,
     onDismiss: () -> Unit,
     onEditApps: () -> Unit,
     onRename: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp)
+                .padding(bottom = 16.dp),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                FolderPreviewIcon(apps = folderApps, repository = repository, size = 44.dp)
+                FolderPreviewIcon(
+                    apps = folderApps,
+                    repository = repository,
+                    size = 44.dp,
+                    iconShape = iconShape,
+                )
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -419,12 +607,12 @@ fun FolderOptionsSheet(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "${folderApps.size} ${if (folderApps.size == 1) "app" else "apps"}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -436,19 +624,19 @@ fun FolderOptionsSheet(
             SheetActionRow(
                 iconRes = R.drawable.ic_add,
                 title = "Add or remove apps",
-                onClick = onEditApps
+                onClick = onEditApps,
             )
             SheetActionRow(
                 iconRes = R.drawable.ic_edit,
                 title = "Rename folder",
-                onClick = onRename
+                onClick = onRename,
             )
             SheetActionRow(
                 iconRes = R.drawable.ic_delete,
                 title = "Delete folder",
                 subtitle = "Apps stay in your drawer",
                 tint = MaterialTheme.colorScheme.error,
-                onClick = onDelete
+                onClick = onDelete,
             )
         }
     }
@@ -458,7 +646,7 @@ fun FolderOptionsSheet(
 fun RenameFolderDialog(
     currentName: String,
     onDismiss: () -> Unit,
-    onConfirm: (String) -> Unit
+    onConfirm: (String) -> Unit,
 ) {
     var name by remember(currentName) { mutableStateOf(currentName) }
     AlertDialog(
@@ -471,13 +659,13 @@ fun RenameFolderDialog(
                 label = { Text("Folder name") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(name) },
-                enabled = name.isNotBlank()
+                enabled = name.isNotBlank(),
             ) {
                 Text("Save")
             }
@@ -486,7 +674,7 @@ fun RenameFolderDialog(
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
             }
-        }
+        },
     )
 }
 
@@ -494,78 +682,127 @@ fun RenameFolderDialog(
 @Composable
 fun DrawerSettingsSheet(
     settings: DrawerSettings,
+    hiddenAppCount: Int,
     onDismiss: () -> Unit,
-    onUpdateSettings: ((DrawerSettings) -> DrawerSettings) -> Unit
+    onManageHiddenApps: () -> Unit,
+    onUpdateSettings: ((DrawerSettings) -> DrawerSettings) -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp)
+                .padding(bottom = 24.dp),
         ) {
             Text(
                 text = "App drawer settings",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "Icon shape",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                for (shapeOption in IconShape.entries) {
+                    val selected = settings.iconShape == shapeOption
+                    val previewShape = remember(shapeOption) { shapeOption.toComposeShape() }
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onUpdateSettings { it.copy(iconShape = shapeOption) } },
+                        leadingIcon = {
+                            Box(
+                                modifier = Modifier
+                                    .size(16.dp)
+                                    .clip(previewShape)
+                                    .background(
+                                        if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                        },
+                                    )
+                                    .border(
+                                        width = 0.75.dp,
+                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                                        shape = previewShape,
+                                    ),
+                            )
+                        },
+                        label = { Text(shapeOption.displayName) },
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             Text(
                 text = "Grid columns",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilterChip(
                     selected = settings.columns == 4,
                     onClick = { onUpdateSettings { it.copy(columns = 4) } },
-                    label = { Text("4 columns") }
+                    label = { Text("4 columns") },
                 )
                 FilterChip(
                     selected = settings.columns == 5,
                     onClick = { onUpdateSettings { it.copy(columns = 5) } },
-                    label = { Text("5 columns (Pixel default)") }
+                    label = { Text("5 columns (Pixel default)") },
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Text(
                 text = "Folder position",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilterChip(
                     selected = settings.folderPlacement == FolderPlacement.TOP,
-                    onClick = { onUpdateSettings { it.copy(folderPlacement = FolderPlacement.TOP) } },
-                    label = { Text("Pinned at top") }
+                    onClick = {
+                        onUpdateSettings { it.copy(folderPlacement = FolderPlacement.TOP) }
+                    },
+                    label = { Text("Pinned at top") },
                 )
                 FilterChip(
                     selected = settings.folderPlacement == FolderPlacement.ALPHABETICAL,
                     onClick = {
-                        onUpdateSettings { it.copy(folderPlacement = FolderPlacement.ALPHABETICAL) }
+                        onUpdateSettings {
+                            it.copy(folderPlacement = FolderPlacement.ALPHABETICAL)
+                        }
                     },
-                    label = { Text("Alphabetical (A–Z)") }
+                    label = { Text("Alphabetical (A–Z)") },
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             HorizontalDivider()
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             SettingsSwitchRow(
                 title = "Hide foldered apps from main list",
-                subtitle = "Keep apps inside folders out of the A–Z list",
+                subtitle = "Keep apps inside folders out of the main grid",
                 checked = settings.hideAppsInFolders,
                 onCheckedChange = { checked ->
                     onUpdateSettings { it.copy(hideAppsInFolders = checked) }
-                }
+                },
             )
 
             SettingsSwitchRow(
@@ -574,8 +811,49 @@ fun DrawerSettingsSheet(
                 checked = settings.showSuggestions,
                 onCheckedChange = { checked ->
                     onUpdateSettings { it.copy(showSuggestions = checked) }
-                }
+                },
             )
+
+            Spacer(modifier = Modifier.height(4.dp))
+            HorizontalDivider()
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onManageHiddenApps)
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_visibility_off),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Hidden apps",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = if (hiddenAppCount == 0) {
+                            "No apps hidden"
+                        } else {
+                            "$hiddenAppCount ${if (hiddenAppCount == 1) "app" else "apps"} hidden"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_visibility),
+                    contentDescription = "Manage hidden apps",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -586,33 +864,33 @@ private fun SheetActionRow(
     title: String,
     subtitle: String? = null,
     tint: Color = MaterialTheme.colorScheme.onSurface,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(horizontal = 24.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             painter = painterResource(iconRes),
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(22.dp),
         )
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = tint
+                color = tint,
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -624,30 +902,30 @@ private fun SettingsSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
             .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge
+                style = MaterialTheme.typography.bodyLarge,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange
+            onCheckedChange = onCheckedChange,
         )
     }
 }

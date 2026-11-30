@@ -26,10 +26,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -57,17 +61,20 @@ import com.example.appdrawer.R
 import com.example.appdrawer.data.AppRepository
 import com.example.appdrawer.model.AppEntry
 import com.example.appdrawer.model.DrawerItem
+import com.example.appdrawer.model.IconShape
 
 @Composable
 fun FolderOverlay(
     folderItem: DrawerItem.Folder?,
     repository: AppRepository,
+    iconShape: IconShape,
     onDismiss: () -> Unit,
     onAppClick: (AppEntry) -> Unit,
     onAppLongClick: (AppEntry, folderId: String) -> Unit,
+    onReorderApps: (folderId: String, fromIndex: Int, toIndex: Int) -> Unit,
     onRenameFolder: (folderId: String, newName: String) -> Unit,
     onEditAppsClick: (folderId: String) -> Unit,
-    onDeleteFolderClick: (folderId: String) -> Unit
+    onDeleteFolderClick: (folderId: String) -> Unit,
 ) {
     if (folderItem != null) {
         BackHandler(onBack = onDismiss)
@@ -82,7 +89,7 @@ fun FolderOverlay(
     AnimatedVisibility(
         visible = folderItem != null,
         enter = fadeIn(tween(180)),
-        exit = fadeOut(tween(150))
+        exit = fadeOut(tween(150)),
     ) {
         Box(
             modifier = Modifier
@@ -91,16 +98,20 @@ fun FolderOverlay(
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = onDismiss
+                    onClick = onDismiss,
                 ),
-            contentAlignment = Alignment.Center
+            contentAlignment = Alignment.Center,
         ) {
             val active = displayedFolder ?: return@Box
             var isEditingName by remember(active.folder.id) { mutableStateOf(false) }
-            var nameDraft by remember(active.folder.id, active.folder.name) {
-                mutableStateOf(active.folder.name)
-            }
+            val nameState = rememberTextFieldState(initialText = active.folder.name)
             val focusRequester = remember { FocusRequester() }
+
+            LaunchedEffect(active.folder.id, active.folder.name) {
+                if (!isEditingName) {
+                    nameState.setTextAndPlaceCursorAtEnd(active.folder.name)
+                }
+            }
 
             LaunchedEffect(isEditingName) {
                 if (isEditingName) {
@@ -111,7 +122,7 @@ fun FolderOverlay(
             AnimatedVisibility(
                 visible = folderItem != null,
                 enter = scaleIn(initialScale = 0.88f, animationSpec = tween(200)) + fadeIn(tween(180)),
-                exit = scaleOut(targetScale = 0.90f, animationSpec = tween(150)) + fadeOut(tween(140))
+                exit = scaleOut(targetScale = 0.90f, animationSpec = tween(150)) + fadeOut(tween(140)),
             ) {
                 Surface(
                     modifier = Modifier
@@ -120,60 +131,59 @@ fun FolderOverlay(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = {}
+                            onClick = {},
                         ),
                     shape = RoundedCornerShape(32.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     tonalElevation = 6.dp,
-                    shadowElevation = 12.dp
+                    shadowElevation = 12.dp,
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 18.dp, bottom = 16.dp)
+                            .padding(top = 18.dp, bottom = 16.dp),
                     ) {
                         // Folder header with inline editable title & actions
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(start = 24.dp, end = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (isEditingName) {
                                 BasicTextField(
-                                    value = nameDraft,
-                                    onValueChange = { nameDraft = it },
-                                    singleLine = true,
+                                    state = nameState,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     textStyle = MaterialTheme.typography.titleLarge.copy(
                                         fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface,
                                     ),
                                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                    keyboardActions = KeyboardActions(
-                                        onDone = {
-                                            if (nameDraft.isNotBlank()) {
-                                                onRenameFolder(active.folder.id, nameDraft)
-                                            }
-                                            isEditingName = false
+                                    onKeyboardAction = {
+                                        val draft = nameState.text.toString()
+                                        if (draft.isNotBlank()) {
+                                            onRenameFolder(active.folder.id, draft)
                                         }
-                                    ),
+                                        isEditingName = false
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .focusRequester(focusRequester)
+                                        .focusRequester(focusRequester),
                                 )
                                 IconButton(
                                     onClick = {
-                                        if (nameDraft.isNotBlank()) {
-                                            onRenameFolder(active.folder.id, nameDraft)
+                                        val draft = nameState.text.toString()
+                                        if (draft.isNotBlank()) {
+                                            onRenameFolder(active.folder.id, draft)
                                         }
                                         isEditingName = false
-                                    }
+                                    },
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_check),
                                         contentDescription = "Save name",
-                                        tint = MaterialTheme.colorScheme.primary
+                                        tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
                             } else {
@@ -187,22 +197,22 @@ fun FolderOverlay(
                                     modifier = Modifier
                                         .weight(1f)
                                         .clickable {
-                                            nameDraft = active.folder.name
+                                            nameState.setTextAndPlaceCursorAtEnd(active.folder.name)
                                             isEditingName = true
-                                        }
+                                        },
                                 )
                                 IconButton(onClick = { onEditAppsClick(active.folder.id) }) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_add),
                                         contentDescription = "Add or edit apps",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 IconButton(onClick = { onDeleteFolderClick(active.folder.id) }) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_delete),
                                         contentDescription = "Delete folder",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                             }
@@ -215,47 +225,90 @@ fun FolderOverlay(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 24.dp, vertical = 32.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
                                 Text(
                                     text = "This folder is empty",
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Spacer(modifier = Modifier.height(14.dp))
                                 FilledTonalButton(
-                                    onClick = { onEditAppsClick(active.folder.id) }
+                                    onClick = { onEditAppsClick(active.folder.id) },
                                 ) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_add),
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(18.dp),
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Add apps")
                                 }
                             }
                         } else {
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(4),
+                            val folderGridState = rememberLazyGridState()
+                            val dragDropState = rememberGridDragDropState(
+                                lazyGridState = folderGridState,
+                                headerItemCount = 0,
+                                itemCount = active.apps.size,
+                                onMove = { from, to ->
+                                    onReorderApps(active.folder.id, from, to)
+                                },
+                                onLongPressWithoutDrag = { index ->
+                                    active.apps.getOrNull(index)?.let { app ->
+                                        onAppLongClick(app, active.folder.id)
+                                    }
+                                },
+                            )
+
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(max = 420.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                items(
-                                    items = active.apps,
-                                    key = { it.key }
-                                ) { app ->
-                                    AppGridTile(
-                                        app = app,
-                                        repository = repository,
-                                        iconSize = 50.dp,
-                                        onClick = { onAppClick(app) },
-                                        onLongClick = { onAppLongClick(app, active.folder.id) }
-                                    )
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(4),
+                                    state = folderGridState,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .gridDragDropGesture(dragDropState),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    items(
+                                        items = active.apps,
+                                        key = { it.key },
+                                    ) { app ->
+                                        val isBeingDragged = dragDropState.draggingKey == app.key
+                                        AppGridTile(
+                                            app = app,
+                                            repository = repository,
+                                            iconSize = 50.dp,
+                                            iconShape = iconShape,
+                                            onClick = { onAppClick(app) },
+                                            onLongClick = null,
+                                            modifier = Modifier
+                                                .animateItem()
+                                                .alpha(if (isBeingDragged) 0f else 1f),
+                                        )
+                                    }
+                                }
+
+                                val draggedApp = active.apps.firstOrNull {
+                                    it.key == dragDropState.draggingKey
+                                }
+                                if (draggedApp != null) {
+                                    DragOverlayItem(dragDropState = dragDropState) {
+                                        AppGridTile(
+                                            app = draggedApp,
+                                            repository = repository,
+                                            iconSize = 50.dp,
+                                            iconShape = iconShape,
+                                            onClick = null,
+                                            onLongClick = null,
+                                        )
+                                    }
                                 }
                             }
                         }

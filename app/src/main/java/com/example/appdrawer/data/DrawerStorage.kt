@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import com.example.appdrawer.model.AppFolder
 import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.FolderPlacement
+import com.example.appdrawer.model.IconShape
 import com.example.appdrawer.model.LaunchRecord
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,11 +37,11 @@ class DrawerStorage(context: Context) {
 
     fun saveFolders(folders: List<AppFolder>) {
         val array = JSONArray()
-        for (folder in folders) {
+        for ((id, name, appKeys) in folders) {
             val obj = JSONObject().apply {
-                put("id", folder.id)
-                put("name", folder.name)
-                put("appKeys", JSONArray(folder.appKeys))
+                put("id", id)
+                put("name", name)
+                put("appKeys", JSONArray(appKeys))
             }
             array.put(obj)
         }
@@ -55,13 +56,17 @@ class DrawerStorage(context: Context) {
             val placementName = obj.optString("folderPlacement", FolderPlacement.TOP.name)
             val placement = runCatching { FolderPlacement.valueOf(placementName) }
                 .getOrDefault(FolderPlacement.TOP)
+            val iconShapeName = obj.optString("iconShape", IconShape.CIRCLE.name)
+            val iconShape = runCatching { IconShape.valueOf(iconShapeName) }
+                .getOrDefault(IconShape.CIRCLE)
             val hideAppsInFolders = obj.optBoolean("hideAppsInFolders", true)
             val showSuggestions = obj.optBoolean("showSuggestions", true)
             DrawerSettings(
                 columns = columns,
                 folderPlacement = placement,
+                iconShape = iconShape,
                 hideAppsInFolders = hideAppsInFolders,
-                showSuggestions = showSuggestions
+                showSuggestions = showSuggestions,
             )
         }.getOrDefault(DrawerSettings())
     }
@@ -70,6 +75,7 @@ class DrawerStorage(context: Context) {
         val obj = JSONObject().apply {
             put("columns", settings.columns)
             put("folderPlacement", settings.folderPlacement.name)
+            put("iconShape", settings.iconShape.name)
             put("hideAppsInFolders", settings.hideAppsInFolders)
             put("showSuggestions", settings.showSuggestions)
         }
@@ -105,10 +111,31 @@ class DrawerStorage(context: Context) {
         prefs.edit { putString(KEY_LAUNCH_RECORDS, array.toString()) }
     }
 
+    fun loadHiddenApps(): Set<String> {
+        val raw = prefs.getString(KEY_HIDDEN_APPS, null) ?: return emptySet()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildSet(array.length()) {
+                for (i in 0 until array.length()) {
+                    add(array.getString(i))
+                }
+            }
+        }.getOrDefault(emptySet())
+    }
+
+    fun saveHiddenApps(hiddenAppKeys: Set<String>) {
+        val array = JSONArray()
+        for (key in hiddenAppKeys) {
+            array.put(key)
+        }
+        prefs.edit { putString(KEY_HIDDEN_APPS, array.toString()) }
+    }
+
     companion object {
         private const val PREFS_NAME = "pixel_app_drawer_prefs"
         private const val KEY_FOLDERS = "folders_v1"
         private const val KEY_SETTINGS = "settings_v1"
         private const val KEY_LAUNCH_RECORDS = "launch_records_v1"
+        private const val KEY_HIDDEN_APPS = "hidden_apps_v1"
     }
 }

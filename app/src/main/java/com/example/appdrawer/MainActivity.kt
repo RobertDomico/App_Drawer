@@ -49,7 +49,12 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             AppDrawerTheme {
-                AppDrawerScreen(viewModel = viewModel)
+                AppDrawerScreen(
+                    viewModel = viewModel,
+                    onDismissDrawer = {
+                        moveTaskToBack(true)
+                    },
+                )
             }
         }
     }

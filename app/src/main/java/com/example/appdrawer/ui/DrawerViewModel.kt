@@ -27,6 +27,7 @@ sealed interface DrawerDialog {
     data class AppOptions(val app: AppEntry, val containingFolderId: String?) : DrawerDialog
     data class FolderOptions(val folder: AppFolder) : DrawerDialog
     data class PickFolderForApp(val app: AppEntry, val currentFolderId: String?) : DrawerDialog
+    data object HiddenApps : DrawerDialog
     data object Settings : DrawerDialog
 }
 
@@ -35,17 +36,25 @@ data class DrawerUiState(
     val isLoading: Boolean = true,
     val allApps: List<AppEntry> = emptyList(),
     val folders: List<AppFolder> = emptyList(),
+    val hiddenAppKeys: Set<String> = emptySet(),
     val settings: DrawerSettings = DrawerSettings(),
     val searchQuery: String = "",
     val suggestedApps: List<AppEntry> = emptyList(),
     val drawerItems: List<DrawerItem> = emptyList(),
+    val topFolderCount: Int = 0,
     val searchResults: List<DrawerItem> = emptyList(),
     val letterIndexMap: Map<Char, Int> = emptyMap(),
     val openFolderId: String? = null,
-    val activeDialog: DrawerDialog? = null
+    val activeDialog: DrawerDialog? = null,
 ) {
     val isSearching: Boolean
         get() = searchQuery.isNotBlank()
+
+    val visibleApps: List<AppEntry>
+        get() = allApps.filterNot { it.key in hiddenAppKeys }
+
+    val hiddenAppCount: Int
+        get() = allApps.count { it.key in hiddenAppKeys }
 
     val openFolderItem: DrawerItem.Folder?
         get() {
@@ -54,7 +63,11 @@ data class DrawerUiState(
             val appsByKey = allApps.associateBy { it.key }
             return DrawerItem.Folder(
                 folder = folder,
-                apps = folder.appKeys.mapNotNull { appsByKey[it] }
+                apps = folder.appKeys
+                    .asSequence()
+                    .filterNot { it in hiddenAppKeys }
+                    .mapNotNull { appsByKey[it] }
+                    .toList(),
             )
         }
 }
@@ -70,8 +83,9 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(
         DrawerUiState(
             folders = storage.loadFolders(),
-            settings = storage.loadSettings()
-        )
+            hiddenAppKeys = storage.loadHiddenApps(),
+            settings = storage.loadSettings(),
+        ),
     )
     val uiState: StateFlow<DrawerUiState> = _uiState.asStateFlow()
 
@@ -108,7 +122,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             launchRecords[app.key] = LaunchRecord(
                 appKey = app.key,
                 count = (previous?.count ?: 0) + 1,
-                lastLaunchedAt = now
+                lastLaunchedAt = now,
             )
             storage.saveLaunchRecords(launchRecords)
             _uiState.update { state ->
@@ -116,8 +130,8 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
                     state.copy(
                         searchQuery = "",
                         openFolderId = null,
-                        activeDialog = null
-                    )
+                        activeDialog = null,
+                    ),
                 )
             }
         }
@@ -164,12 +178,36 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(activeDialog = null) }
     }
 
+    fun hideApp(appKey: String) {
+        setAppHidden(appKey, hidden = true)
+        dismissDialog()
+    }
+
+    fun setAppHidden(appKey: String, hidden: Boolean) {
+        val updated = if (hidden) {
+            _uiState.value.hiddenAppKeys + appKey
+        } else {
+            _uiState.value.hiddenAppKeys - appKey
+        }
+        storage.saveHiddenApps(updated)
+        _uiState.update { state ->
+            recompute(state.copy(hiddenAppKeys = updated))
+        }
+    }
+
+    fun unhideAllApps() {
+        storage.saveHiddenApps(emptySet())
+        _uiState.update { state ->
+            recompute(state.copy(hiddenAppKeys = emptySet()))
+        }
+    }
+
     fun createFolder(name: String, appKeys: List<String>) {
         val trimmed = name.trim().ifEmpty { "Folder" }
         val newFolder = AppFolder(
             id = UUID.randomUUID().toString(),
             name = trimmed,
-            appKeys = appKeys.distinct()
+            appKeys = appKeys.distinct(),
         )
         val updatedFolders = _uiState.value.folders + newFolder
         persistFolders(updatedFolders)
@@ -177,8 +215,8 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             recompute(
                 state.copy(
                     folders = updatedFolders,
-                    activeDialog = null
-                )
+                    activeDialog = null,
+                ),
             )
         }
     }
@@ -194,23 +232,31 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             recompute(
                 state.copy(
                     folders = updatedFolders,
-                    activeDialog = null
-                )
+                    activeDialog = null,
+                ),
             )
         }
     }
 
     fun updateFolderApps(folderId: String, appKeys: List<String>) {
         val updatedFolders = _uiState.value.folders.map { folder ->
-            if (folder.id == folderId) folder.copy(appKeys = appKeys.distinct()) else folder
+            if (folder.id == folderId) {
+                val newSet = appKeys.toHashSet()
+                val retained = folder.appKeys.filter { it in newSet }
+                val retainedSet = retained.toHashSet()
+                val added = appKeys.filterNot { it in retainedSet }
+                folder.copy(appKeys = (retained + added).distinct())
+            } else {
+                folder
+            }
         }
         persistFolders(updatedFolders)
         _uiState.update { state ->
             recompute(
                 state.copy(
                     folders = updatedFolders,
-                    activeDialog = null
-                )
+                    activeDialog = null,
+                ),
             )
         }
     }
@@ -218,7 +264,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
     fun addOrMoveAppToFolder(
         appKey: String,
         targetFolderId: String,
-        sourceFolderId: String? = null
+        sourceFolderId: String? = null,
     ) {
         val updatedFolders = _uiState.value.folders.map { folder ->
             when {
@@ -227,7 +273,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
                     else folder.copy(appKeys = folder.appKeys + appKey)
                 }
 
-                sourceFolderId != null && folder.id == sourceFolderId -> {
+                (sourceFolderId != null) && (folder.id == sourceFolderId) -> {
                     folder.copy(appKeys = folder.appKeys.filterNot { it == appKey })
                 }
 
@@ -239,8 +285,8 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             recompute(
                 state.copy(
                     folders = updatedFolders,
-                    activeDialog = null
-                )
+                    activeDialog = null,
+                ),
             )
         }
     }
@@ -258,8 +304,8 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             recompute(
                 state.copy(
                     folders = updatedFolders,
-                    activeDialog = null
-                )
+                    activeDialog = null,
+                ),
             )
         }
     }
@@ -272,10 +318,58 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
                 state.copy(
                     folders = updatedFolders,
                     openFolderId = if (state.openFolderId == folderId) null else state.openFolderId,
-                    activeDialog = null
-                )
+                    activeDialog = null,
+                ),
             )
         }
+    }
+
+    fun reorderTopFolders(fromIndex: Int, toIndex: Int) {
+        val state = _uiState.value
+        val limit = state.topFolderCount
+        if (fromIndex !in 0 until limit || toIndex !in 0 until limit || fromIndex == toIndex) {
+            return
+        }
+        val fromFolderId = (state.drawerItems[fromIndex] as? DrawerItem.Folder)?.folder?.id ?: return
+        val toFolderId = (state.drawerItems[toIndex] as? DrawerItem.Folder)?.folder?.id ?: return
+        val mutableFolders = state.folders.toMutableList()
+        val fIdx = mutableFolders.indexOfFirst { it.id == fromFolderId }
+        val tIdx = mutableFolders.indexOfFirst { it.id == toFolderId }
+        if (fIdx >= 0 && tIdx >= 0) {
+            val moved = mutableFolders.removeAt(fIdx)
+            mutableFolders.add(tIdx, moved)
+            persistFolders(mutableFolders)
+            _uiState.update { s -> recompute(s.copy(folders = mutableFolders)) }
+        }
+    }
+
+    fun reorderFolderApps(folderId: String, fromIndex: Int, toIndex: Int) {
+        val state = _uiState.value
+        val folder = state.folders.firstOrNull { it.id == folderId } ?: return
+        val appsByKey = state.allApps.associateBy { it.key }
+        val visibleKeys = folder.appKeys
+            .asSequence()
+            .filterNot { it in state.hiddenAppKeys }
+            .filter { it in appsByKey }
+            .toList()
+
+        if (fromIndex !in visibleKeys.indices || toIndex !in visibleKeys.indices || fromIndex == toIndex) {
+            return
+        }
+
+        val reorderedVisible = visibleKeys.toMutableList()
+        val moved = reorderedVisible.removeAt(fromIndex)
+        reorderedVisible.add(toIndex, moved)
+
+        val visibleSet = reorderedVisible.toHashSet()
+        val nonVisibleTail = folder.appKeys.filterNot { it in visibleSet }
+        val updatedKeys = reorderedVisible + nonVisibleTail
+
+        val updatedFolders = state.folders.map {
+            if (it.id == folderId) it.copy(appKeys = updatedKeys) else it
+        }
+        persistFolders(updatedFolders)
+        _uiState.update { s -> recompute(s.copy(folders = updatedFolders)) }
     }
 
     fun updateSettings(transform: (DrawerSettings) -> DrawerSettings) {
@@ -291,19 +385,21 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun recompute(state: DrawerUiState): DrawerUiState {
-        val appsByKey = state.allApps.associateBy { it.key }
+        val hidden = state.hiddenAppKeys
+        val visibleApps = state.allApps.filterNot { it.key in hidden }
+        val appsByKey = visibleApps.associateBy { it.key }
         val collator = Collator.getInstance().apply {
             strength = Collator.PRIMARY
         }
 
-        // Suggested apps: top N recently/frequently launched apps
+        // Suggested apps: top N recently/frequently launched non-hidden apps
         val suggested = if (state.settings.showSuggestions) {
             launchRecords.values
                 .asSequence()
                 .filter { it.appKey in appsByKey }
                 .sortedWith(
                     compareByDescending<LaunchRecord> { recencyFrequencyScore(it) }
-                        .thenByDescending { it.lastLaunchedAt }
+                        .thenByDescending { it.lastLaunchedAt },
                 )
                 .take(state.settings.columns)
                 .mapNotNull { appsByKey[it.appKey] }
@@ -312,13 +408,11 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             emptyList()
         }
 
-        // Folder items with their resolved installed apps (sorted alphabetically inside folder)
+        // Folder items preserving user's custom drag-and-drop app ordering inside each folder
         val folderItems = state.folders.map { folder ->
-            val resolvedApps = folder.appKeys
-                .mapNotNull { appsByKey[it] }
-                .sortedWith { a, b -> collator.compare(a.label, b.label) }
+            val resolvedApps = folder.appKeys.mapNotNull { appsByKey[it] }
             DrawerItem.Folder(folder = folder, apps = resolvedApps)
-        }.sortedWith { a, b -> collator.compare(a.displayLabel, b.displayLabel) }
+        }
 
         val folderedKeys = if (state.settings.hideAppsInFolders) {
             state.folders.flatMap { it.appKeys }.toHashSet()
@@ -326,11 +420,13 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             emptySet()
         }
 
-        val standaloneAppItems = state.allApps
+        // Main screen apps are always alphabetical (allApps is pre-sorted with Collator)
+        val standaloneAppItems = visibleApps
             .filterNot { it.key in folderedKeys }
             .map { DrawerItem.App(it) }
 
         val mainItems: List<DrawerItem> = when (state.settings.folderPlacement) {
+            // Preserve custom drag-and-drop folder order at top, alphabetical A–Z apps below
             FolderPlacement.TOP -> folderItems + standaloneAppItems
             FolderPlacement.ALPHABETICAL -> (folderItems + standaloneAppItems).sortedWith { a, b ->
                 val cmp = collator.compare(a.displayLabel, b.displayLabel)
@@ -338,47 +434,49 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
-        // Compute letter -> index map for the alphabetical fast scroller.
-        // If folders are pinned at top, map '★' to index 0 and A-Z to the alphabetical section.
+        val topFolderCount = if (state.settings.folderPlacement == FolderPlacement.TOP) {
+            folderItems.size
+        } else {
+            0
+        }
+
+        // Compute letter -> index map for alphabetical fast scroller
         val letterMap = LinkedHashMap<Char, Int>()
-        val hasTopFolders =
-            state.settings.folderPlacement == FolderPlacement.TOP && folderItems.isNotEmpty()
-        if (hasTopFolders) {
+        if (topFolderCount > 0) {
             letterMap['★'] = 0
         }
-        val alphaStartIndex = if (hasTopFolders) folderItems.size else 0
-        for (index in alphaStartIndex until mainItems.size) {
+        for (index in topFolderCount until mainItems.size) {
             val letter = mainItems[index].sortLetter
             letterMap.putIfAbsent(letter, index)
         }
 
-        // Search results: search ALL apps (even those in folders) and folders
+        // Search results: search all visible apps (including those inside folders) and folders
         val query = state.searchQuery.trim()
         val searchResults = if (query.isEmpty()) {
             emptyList()
         } else {
-            val matchingFolders = folderItems.filter {
-                it.displayLabel.contains(query, ignoreCase = true)
-            }
-            val matchingApps = state.allApps
+            val matchingFolders = folderItems
+                .filter { it.displayLabel.contains(query, ignoreCase = true) }
+                .sortedWith { a, b -> collator.compare(a.displayLabel, b.displayLabel) }
+            val matchingApps = visibleApps
                 .filter {
                     it.label.contains(query, ignoreCase = true) ||
                         it.packageName.contains(query, ignoreCase = true)
                 }
                 .sortedWith(
                     compareByDescending<AppEntry> { it.label.startsWith(query, ignoreCase = true) }
-                        .thenComparator { a, b -> collator.compare(a.label, b.label) }
+                        .thenComparator { a, b -> collator.compare(a.label, b.label) },
                 )
                 .map { DrawerItem.App(it) }
-            // Put matching apps first so pressing Enter/Search launches the top app immediately
             matchingApps + matchingFolders
         }
 
         return state.copy(
             suggestedApps = suggested,
             drawerItems = mainItems,
+            topFolderCount = topFolderCount,
             searchResults = searchResults,
-            letterIndexMap = letterMap
+            letterIndexMap = letterMap,
         )
     }
 
