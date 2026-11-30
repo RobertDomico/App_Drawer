@@ -1,0 +1,129 @@
+# App Drawer
+
+A Pixel Launcher–inspired Android app drawer built with **Jetpack Compose** and **Material 3**, adding full folder organization, customizable Pixel icon shapes, hidden apps, and swipe-down-to-close navigation.
+
+![Android](https://img.shields.io/badge/Android-API%2036%2B-3DDC84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-blue.svg)
+
+---
+
+## Features
+
+- **Pixel Launcher Aesthetic & Dynamic Color** — Edge-to-edge Material 3 UI with Material You dynamic color theming on Android 12+ and an adaptive monochrome launcher icon.
+- **Swipe Down at Top to Close** — Pulling down when already at the top of the app list interactively slides and fades the drawer down to reveal the home screen underneath, matching the Pixel Launcher gesture.
+- **Folder Organization** — Create, rename, edit, and delete folders with 2×2 preview badges. Pin folders to the top of the drawer or sort them alphabetically alongside your apps, and optionally hide apps that are already inside folders.
+- **Alphabetical Main List & Drag-and-Drop Folders** — The main app grid stays strictly alphabetical for fast scanning, while folders support long-press drag-and-drop reordering both inside open folders and among top-pinned folders.
+- **Uniform Pixel Icon Shapes** — Enforces a consistent mask across both adaptive and legacy non-adaptive icons, configurable in Settings:
+  - Circle (Pixel default)
+  - Square (rounded)
+  - Squircle
+  - 4-sided cookie
+  - 7-sided cookie
+  - Arch
+- **Fast Search & Suggestions** — Real-time search bar with instant top-match launch from the keyboard action button, plus a suggested apps row based on launch frequency and recency.
+- **A–Z Fast Scroller** — Touch-and-drag side index bar for jumping straight to any letter in the drawer.
+- **Hide Specific Apps** — Hide unwanted apps from the drawer and manage or unhide them anytime from Settings.
+- **Configurable Grid & Automatic Backup** — Choose 4, 5, or 6 columns; folders, hidden apps, and preferences are stored locally and included in Android Auto Backup / device-to-device transfer rules.
+- **Privacy-First Permissions** — No `INTERNET` permission and no `QUERY_ALL_PACKAGES`; uses only a scoped `<queries>` declaration for launcher activities.
+
+---
+
+## Requirements
+
+| Tool / SDK | Version |
+| --- | --- |
+| Android Studio | Latest stable (supporting AGP 9.5+) |
+| Android Gradle Plugin | `9.5.3` |
+| Kotlin | `2.4.21` |
+| Jetpack Compose BOM | `2026.11.01` |
+| `compileSdk` | `37.1` (Android 17, minor API 1) |
+| `targetSdk` | `37` |
+| `minSdk` | `36` |
+| JDK | `11` or newer |
+
+---
+
+## Getting Started
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/RobertDomico/App_Drawer.git
+cd App_Drawer
+```
+
+### 2. Build and run
+
+**Android Studio (recommended):**
+1. Open the `App_Drawer` directory in Android Studio.
+2. Wait for Gradle Sync to finish.
+3. Select a physical device or emulator running Android 16 (API 36) or higher and click **Run**.
+
+**Command line:**
+```bash
+# Build debug APK
+./gradlew :app:assembleDebug
+
+# Install on a connected device
+./gradlew :app:installDebug
+
+# Run unit tests and Android Lint
+./gradlew :app:testDebugUnitTest :app:lintDebug
+```
+
+> On Windows PowerShell / Command Prompt, use `.\gradlew.bat` instead of `./gradlew`.
+
+---
+
+## Usage & Gestures
+
+- **Open an app or folder:** Tap any app icon or folder tile.
+- **Close the drawer:** When scrolled to the top of the list, swipe down anywhere on the app grid or search bar.
+- **App / Folder options:** Long-press an app to add/move it to a folder, hide it, or open system App Info. Long-press a folder to rename, edit apps, or delete it.
+- **Reorder folders & folder apps:** Long-press and drag apps inside an open folder (or top-pinned folders on the main grid) to reorder them.
+- **Drawer settings:** Tap the tune/settings icon in the search bar to adjust grid columns, icon shape, folder placement, suggestions row, and hidden apps.
+
+---
+
+## Project Structure
+
+```text
+app/src/main/java/com/example/appdrawer/
+├── MainActivity.kt                  # Single-task edge-to-edge host activity & package receiver
+├── data/
+│   ├── AppRepository.kt             # Launcher app discovery & uniform-shape icon rendering/caching
+│   └── DrawerStorage.kt             # Local JSON persistence in SharedPreferences
+├── model/
+│   ├── DrawerModels.kt              # Immutable UI & storage models (AppEntry, AppFolder, DrawerSettings)
+│   └── IconShape.kt                 # Pixel icon shape geometry & Compose/Android Path builders
+└── ui/
+    ├── AppDrawerScreen.kt           # Main drawer screen, pull-to-close gesture, grid & sheets
+    ├── DrawerViewModel.kt           # StateFlow UI state, search, sorting, folder & settings actions
+    ├── components/
+    │   ├── AlphabetFastScroller.kt  # A–Z touch scroller
+    │   ├── AppIcon.kt               # App tile & 2×2 folder preview tile
+    │   ├── DragDropGrid.kt          # Long-press drag-and-drop state & overlay for LazyVerticalGrid
+    │   ├── DrawerDialogs.kt         # Settings, hidden apps, folder picker, and option bottom sheets
+    │   ├── FolderOverlay.kt         # Pixel-style expanded folder overlay with inline rename & reorder
+    │   └── SearchBar.kt             # Pill search bar with create-folder and settings actions
+    └── theme/
+        ├── Color.kt
+        ├── Theme.kt                 # Material 3 dynamic light/dark theme
+        └── Type.kt
+```
+
+---
+
+## Contributing
+
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request.
+
+## Security
+
+To report a security issue or learn more about the app's permission model, see [SECURITY.md](SECURITY.md).
+
+## License
+
+This project is licensed under the MIT License — see [LICENSE](LICENSE) for details.

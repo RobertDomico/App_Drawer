@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+- Pixel Launcher–style swipe-down-at-top-to-close gesture with translucent window reveal, rounded top corners, and spring-back cancellation.
+- Uniform Pixel icon shape enforcement across adaptive and legacy icons (`Circle`, `Square`, `Squircle`, `4-sided cookie`, `7-sided cookie`, and `Arch`) configurable in Settings.
+- Drag-and-drop reordering inside open folders and for top-pinned folders while keeping the main app grid strictly alphabetical.
+- Hide/unhide specific apps from the drawer with a dedicated Hidden Apps management sheet in Settings.
+- GitHub repository documentation (`README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, `LICENSE`, and issue/PR templates).
+
+## [1.0.0] - 2026-11-30
+
+### Added
+- Initial Pixel Launcher–inspired Jetpack Compose & Material 3 app drawer.
+- Folder creation, renaming, app editing, deletion, 2×2 folder preview icons, and expanded folder overlay.
+- Top or alphabetical folder placement and option to hide apps already placed in folders.
+- Real-time app search bar with keyboard top-match launch and suggested apps row.
+- A–Z side fast scroller and customizable 4 / 5 / 6 column grid.
+- Custom Material 3 adaptive and monochrome launcher icon.
+- Local persistence in `SharedPreferences` with Android Auto Backup and device-transfer rules.
