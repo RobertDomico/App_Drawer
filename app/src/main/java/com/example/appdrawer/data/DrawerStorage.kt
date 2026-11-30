@@ -1,6 +1,7 @@
 package com.example.appdrawer.data
 
 import android.content.Context
+import androidx.core.content.edit
 import com.example.appdrawer.model.AppFolder
 import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.FolderPlacement
@@ -43,7 +44,7 @@ class DrawerStorage(context: Context) {
             }
             array.put(obj)
         }
-        prefs.edit().putString(KEY_FOLDERS, array.toString()).apply()
+        prefs.edit { putString(KEY_FOLDERS, array.toString()) }
     }
 
     fun loadSettings(): DrawerSettings {
@@ -72,7 +73,7 @@ class DrawerStorage(context: Context) {
             put("hideAppsInFolders", settings.hideAppsInFolders)
             put("showSuggestions", settings.showSuggestions)
         }
-        prefs.edit().putString(KEY_SETTINGS, obj.toString()).apply()
+        prefs.edit { putString(KEY_SETTINGS, obj.toString()) }
     }
 
     fun loadLaunchRecords(): Map<String, LaunchRecord> {
@@ -101,7 +102,7 @@ class DrawerStorage(context: Context) {
             }
             array.put(obj)
         }
-        prefs.edit().putString(KEY_LAUNCH_RECORDS, array.toString()).apply()
+        prefs.edit { putString(KEY_LAUNCH_RECORDS, array.toString()) }
     }
 
     companion object {

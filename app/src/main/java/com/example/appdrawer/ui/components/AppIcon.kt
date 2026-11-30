@@ -1,6 +1,5 @@
 package com.example.appdrawer.ui.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,7 +31,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -57,7 +55,7 @@ fun AppIconImage(
 ) {
     val density = LocalDensity.current
     val sizePx = with(density) { size.roundToPx().coerceAtLeast(96) }
-    var bitmap by remember(app.key) { mutableStateOf<ImageBitmap?>(repository.getCachedIcon(app.key)) }
+    var bitmap by remember(app.key) { mutableStateOf(repository.getCachedIcon(app.key)) }
 
     LaunchedEffect(app.key, sizePx) {
         if (bitmap == null) {
@@ -148,7 +146,6 @@ private fun MiniFolderSlot(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppGridTile(
     app: AppEntry,
@@ -194,7 +191,6 @@ fun AppGridTile(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FolderGridTile(
     folderItem: DrawerItem.Folder,

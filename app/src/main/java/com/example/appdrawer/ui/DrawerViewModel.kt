@@ -299,6 +299,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
         // Suggested apps: top N recently/frequently launched apps
         val suggested = if (state.settings.showSuggestions) {
             launchRecords.values
+                .asSequence()
                 .filter { it.appKey in appsByKey }
                 .sortedWith(
                     compareByDescending<LaunchRecord> { recencyFrequencyScore(it) }
@@ -306,6 +307,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
                 )
                 .take(state.settings.columns)
                 .mapNotNull { appsByKey[it.appKey] }
+                .toList()
         } else {
             emptyList()
         }

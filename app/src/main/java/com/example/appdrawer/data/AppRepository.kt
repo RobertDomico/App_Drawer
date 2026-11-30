@@ -78,12 +78,12 @@ class AppRepository(private val context: Context) {
         apps
     }
 
-    fun getCachedIcon(appKey: String): ImageBitmap? = iconCache.get(appKey)
+    fun getCachedIcon(appKey: String): ImageBitmap? = iconCache[appKey]
 
     suspend fun loadIcon(app: AppEntry, sizePx: Int): ImageBitmap? {
-        iconCache.get(app.key)?.let { return it }
+        iconCache[app.key]?.let { return it }
         return withContext(Dispatchers.IO) {
-            iconCache.get(app.key)?.let { return@withContext it }
+            iconCache[app.key]?.let { return@withContext it }
             val drawable = runCatching {
                 packageManager.getActivityIcon(ComponentName(app.packageName, app.activityName))
             }.getOrNull() ?: runCatching {
