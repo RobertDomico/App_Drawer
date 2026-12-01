@@ -61,12 +61,14 @@ class DrawerStorage(context: Context) {
                 .getOrDefault(IconShape.CIRCLE)
             val hideAppsInFolders = obj.optBoolean("hideAppsInFolders", true)
             val showSuggestions = obj.optBoolean("showSuggestions", true)
+            val showNotificationDots = obj.optBoolean("showNotificationDots", true)
             DrawerSettings(
                 columns = columns,
                 folderPlacement = placement,
                 iconShape = iconShape,
                 hideAppsInFolders = hideAppsInFolders,
                 showSuggestions = showSuggestions,
+                showNotificationDots = showNotificationDots,
             )
         }.getOrDefault(DrawerSettings())
     }
@@ -78,6 +80,7 @@ class DrawerStorage(context: Context) {
             put("iconShape", settings.iconShape.name)
             put("hideAppsInFolders", settings.hideAppsInFolders)
             put("showSuggestions", settings.showSuggestions)
+            put("showNotificationDots", settings.showNotificationDots)
         }
         prefs.edit { putString(KEY_SETTINGS, obj.toString()) }
     }

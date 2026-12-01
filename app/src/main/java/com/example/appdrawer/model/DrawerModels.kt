@@ -35,6 +35,7 @@ data class DrawerSettings(
     val iconShape: IconShape = IconShape.CIRCLE,
     val hideAppsInFolders: Boolean = true,
     val showSuggestions: Boolean = true,
+    val showNotificationDots: Boolean = true,
 )
 
 data class LaunchRecord(

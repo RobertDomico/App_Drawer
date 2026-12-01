@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.appdrawer.data.AppRepository
 import com.example.appdrawer.data.DrawerStorage
+import com.example.appdrawer.data.NotificationBadgeStore
 import com.example.appdrawer.model.AppEntry
 import com.example.appdrawer.model.AppFolder
 import com.example.appdrawer.model.DrawerItem
@@ -45,9 +46,18 @@ data class DrawerUiState(
     val letterIndexMap: Map<Char, Int> = emptyMap(),
     val openFolderId: String? = null,
     val activeDialog: DrawerDialog? = null,
+    val notificationPackages: Set<String> = emptySet(),
+    val hasNotificationAccess: Boolean = false,
 ) {
     val isSearching: Boolean
         get() = searchQuery.isNotBlank()
+
+    val activeNotificationPackages: Set<String>
+        get() = if (settings.showNotificationDots && hasNotificationAccess) {
+            notificationPackages
+        } else {
+            emptySet()
+        }
 
     val visibleApps: List<AppEntry>
         get() = allApps.filterNot { it.key in hiddenAppKeys }
@@ -84,6 +94,8 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             folders = loadAndDeduplicateFolders(),
             hiddenAppKeys = storage.loadHiddenApps(),
             settings = storage.loadSettings(),
+            notificationPackages = NotificationBadgeStore.activePackages.value,
+            hasNotificationAccess = NotificationBadgeStore.isNotificationAccessGranted(application),
         ),
     )
     val uiState: StateFlow<DrawerUiState> = _uiState.asStateFlow()
@@ -103,6 +115,38 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         refreshApps()
+        refreshNotificationAccess()
+        viewModelScope.launch {
+            NotificationBadgeStore.activePackages.collect { packages ->
+                _uiState.update { state ->
+                    state.copy(notificationPackages = packages)
+                }
+            }
+        }
+        viewModelScope.launch {
+            NotificationBadgeStore.isConnected.collect { connected ->
+                if (connected) {
+                    _uiState.update { state -> state.copy(hasNotificationAccess = true) }
+                } else {
+                    refreshNotificationAccess()
+                }
+            }
+        }
+    }
+
+    fun refreshNotificationAccess() {
+        val context = getApplication<Application>()
+        val granted = NotificationBadgeStore.isNotificationAccessGranted(context)
+        if (granted) {
+            NotificationBadgeStore.requestRebindIfNeeded(context)
+        }
+        _uiState.update { state ->
+            state.copy(hasNotificationAccess = granted)
+        }
+    }
+
+    fun openNotificationAccessSettings() {
+        NotificationBadgeStore.openNotificationAccessSettings(getApplication())
     }
 
     fun refreshApps(clearIcons: Boolean = false) {

@@ -324,6 +324,7 @@ fun AppDrawerScreen(
                     val columns = state.settings.columns
                     val iconSize = if (columns >= 5) 50.dp else 56.dp
                     val iconShape = state.settings.iconShape
+                    val notificationPackages = state.activeNotificationPackages
                     val showFastScroller = !state.isSearching && state.letterIndexMap.size >= 2
 
                     Box(
@@ -379,6 +380,7 @@ fun AppDrawerScreen(
                                                                 repository = viewModel.repository,
                                                                 iconSize = iconSize,
                                                                 iconShape = iconShape,
+                                                                hasNotification = app.packageName in notificationPackages,
                                                                 onClick = {
                                                                     focusManager.clearFocus()
                                                                     viewModel.launchApp(app)
@@ -423,6 +425,7 @@ fun AppDrawerScreen(
                                                 repository = viewModel.repository,
                                                 iconSize = iconSize,
                                                 iconShape = iconShape,
+                                                hasNotification = item.entry.packageName in notificationPackages,
                                                 onClick = {
                                                     focusManager.clearFocus()
                                                     viewModel.launchApp(item.entry)
@@ -441,11 +444,15 @@ fun AppDrawerScreen(
                                         }
 
                                         is DrawerItem.Folder -> {
+                                            val folderHasNotification = item.apps.any {
+                                                it.packageName in notificationPackages
+                                            }
                                             FolderGridTile(
                                                 folderItem = item,
                                                 repository = viewModel.repository,
                                                 iconSize = iconSize,
                                                 iconShape = iconShape,
+                                                hasNotification = folderHasNotification,
                                                 onClick = {
                                                     focusManager.clearFocus()
                                                     viewModel.openFolder(item.folder.id)
@@ -489,6 +496,7 @@ fun AppDrawerScreen(
                 folderItem = state.openFolderItem,
                 repository = viewModel.repository,
                 iconShape = state.settings.iconShape,
+                notificationPackages = state.activeNotificationPackages,
                 onDismiss = viewModel::closeFolder,
                 onAppClick = { app ->
                     focusManager.clearFocus()
@@ -698,10 +706,12 @@ fun AppDrawerScreen(
             DrawerSettingsSheet(
                 settings = state.settings,
                 hiddenAppCount = state.hiddenAppCount,
+                hasNotificationAccess = state.hasNotificationAccess,
                 onDismiss = viewModel::dismissDialog,
                 onManageHiddenApps = {
                     viewModel.showDialog(DrawerDialog.HiddenApps)
                 },
+                onOpenNotificationAccessSettings = viewModel::openNotificationAccessSettings,
                 onUpdateSettings = viewModel::updateSettings,
             )
         }

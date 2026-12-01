@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -158,6 +159,21 @@ private fun MiniFolderSlot(
 }
 
 @Composable
+private fun NotificationDot(
+    borderColor: Color,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
+            .border(width = 1.5.dp, color = borderColor, shape = CircleShape),
+    )
+}
+
+@Composable
 fun AppGridTile(
     app: AppEntry,
     repository: AppRepository,
@@ -166,6 +182,8 @@ fun AppGridTile(
     onLongClick: (() -> Unit)? = null,
     iconSize: Dp = 52.dp,
     iconShape: IconShape = IconShape.CIRCLE,
+    hasNotification: Boolean = false,
+    badgeBorderColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionModifier = when {
@@ -188,12 +206,23 @@ fun AppGridTile(
             .padding(horizontal = 4.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AppIconImage(
-            app = app,
-            repository = repository,
-            size = iconSize,
-            iconShape = iconShape,
-        )
+        Box(modifier = Modifier.size(iconSize)) {
+            AppIconImage(
+                app = app,
+                repository = repository,
+                size = iconSize,
+                iconShape = iconShape,
+            )
+            if (hasNotification) {
+                NotificationDot(
+                    borderColor = badgeBorderColor,
+                    size = (iconSize * 0.24f).coerceIn(11.dp, 14.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 1.dp, y = (-1).dp),
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = app.label,
@@ -219,6 +248,8 @@ fun FolderGridTile(
     onLongClick: (() -> Unit)? = null,
     iconSize: Dp = 52.dp,
     iconShape: IconShape = IconShape.CIRCLE,
+    hasNotification: Boolean = false,
+    badgeBorderColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionModifier = when {
@@ -241,12 +272,23 @@ fun FolderGridTile(
             .padding(horizontal = 4.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        FolderPreviewIcon(
-            apps = folderItem.apps,
-            repository = repository,
-            size = iconSize,
-            iconShape = iconShape,
-        )
+        Box(modifier = Modifier.size(iconSize)) {
+            FolderPreviewIcon(
+                apps = folderItem.apps,
+                repository = repository,
+                size = iconSize,
+                iconShape = iconShape,
+            )
+            if (hasNotification) {
+                NotificationDot(
+                    borderColor = badgeBorderColor,
+                    size = (iconSize * 0.24f).coerceIn(11.dp, 14.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 1.dp, y = (-1).dp),
+                )
+            }
+        }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = folderItem.folder.name,

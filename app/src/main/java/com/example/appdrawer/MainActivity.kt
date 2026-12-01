@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.refreshApps()
+        viewModel.refreshNotificationAccess()
     }
 
     override fun onDestroy() {

@@ -68,6 +68,7 @@ fun FolderOverlay(
     folderItem: DrawerItem.Folder?,
     repository: AppRepository,
     iconShape: IconShape,
+    notificationPackages: Set<String>,
     onDismiss: () -> Unit,
     onAppClick: (AppEntry) -> Unit,
     onAppLongClick: (AppEntry, folderId: String) -> Unit,
@@ -288,6 +289,8 @@ fun FolderOverlay(
                                             repository = repository,
                                             iconSize = 50.dp,
                                             iconShape = iconShape,
+                                            hasNotification = app.packageName in notificationPackages,
+                                            badgeBorderColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                             onClick = {
                                                 if (!dragDropState.isDragging) {
                                                     onAppClick(app)
@@ -311,6 +314,8 @@ fun FolderOverlay(
                                             repository = repository,
                                             iconSize = 50.dp,
                                             iconShape = iconShape,
+                                            hasNotification = draggedApp.packageName in notificationPackages,
+                                            badgeBorderColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                             onClick = null,
                                             onLongClick = null,
                                         )

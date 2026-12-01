@@ -711,8 +711,10 @@ fun RenameFolderDialog(
 fun DrawerSettingsSheet(
     settings: DrawerSettings,
     hiddenAppCount: Int,
+    hasNotificationAccess: Boolean,
     onDismiss: () -> Unit,
     onManageHiddenApps: () -> Unit,
+    onOpenNotificationAccessSettings: () -> Unit,
     onUpdateSettings: ((DrawerSettings) -> DrawerSettings) -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -841,6 +843,48 @@ fun DrawerSettingsSheet(
                     onUpdateSettings { it.copy(showSuggestions = checked) }
                 },
             )
+
+            if (hasNotificationAccess) {
+                SettingsSwitchRow(
+                    title = "Notification dots",
+                    subtitle = "Show a dot on apps and folders with active notifications",
+                    checked = settings.showNotificationDots,
+                    onCheckedChange = { checked ->
+                        onUpdateSettings { it.copy(showNotificationDots = checked) }
+                    },
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenNotificationAccessSettings)
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_notifications),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Notification dots",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = "Grant notification access in Settings to enable",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(onClick = onOpenNotificationAccessSettings) {
+                        Text("Enable")
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(4.dp))
             HorizontalDivider()

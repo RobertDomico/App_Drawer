@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">App Drawer</string>
+    <string name="notification_listener_label">App Drawer notification dots</string>
 </resources>
