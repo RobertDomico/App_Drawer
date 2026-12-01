@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Enforced single-folder membership so each app can belong to at most one folder, hiding apps already in other folders from the folder app picker and automatically deduplicating saved folders on startup.
 - Sorted folders on the main page (and in the folder picker sheet) strictly alphabetically, whether pinned at the top or mixed with apps.
 
+### Fixed
+- Fixed long-press gesture conflict inside folders where releasing a long-pressed app icon launched the app instead of opening the app actions sheet (and fixed horizontal hit-testing offset on folder grids).
+
 ## [1.0.0] - 2026-11-30
 
 ### Added

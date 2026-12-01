@@ -1,6 +1,7 @@
 package com.example.appdrawer.ui.components
 
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -23,6 +24,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -38,7 +42,8 @@ import kotlin.time.Duration.Companion.milliseconds
 class GridDragDropState(
     val lazyGridState: LazyGridState,
     private val haptic: HapticFeedback,
-    private val touchSlopPx: Float,
+    val longPressSlopPx: Float,
+    private val dragThresholdPx: Float,
     private val edgeScrollZonePx: Float,
     private val maxScrollStepPx: Float,
 ) {
@@ -73,7 +78,7 @@ class GridDragDropState(
     val isDragging: Boolean
         get() = draggingKey != null
 
-    fun onDragStart(offset: Offset) {
+    fun onDragStart(offset: Offset): Boolean {
         val layoutInfo = lazyGridState.layoutInfo
         val beforePadding = layoutInfo.beforeContentPadding
         val hit = findItemAt(
@@ -81,15 +86,15 @@ class GridDragDropState(
             y = offset.y - beforePadding,
             items = layoutInfo.visibleItemsInfo,
             insetFraction = 0f,
-        ) ?: return
+        ) ?: return false
 
         val dataIdx = hit.index - headerItemCount
-        if (dataIdx !in 0 until itemCount) return
+        if (dataIdx !in 0 until itemCount) return false
 
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         if (!canDragCallback(dataIdx)) {
             onLongPressWithoutDragCallback(dataIdx)
-            return
+            return true
         }
 
         draggingKey = hit.key
@@ -104,12 +109,13 @@ class GridDragDropState(
         draggedItemSize = hit.size
         hasDraggedBeyondSlop = false
         autoScrollSpeed = 0f
+        return true
     }
 
     fun onDrag(dragAmount: Offset) {
         if (draggingKey == null) return
         pointerPosition += dragAmount
-        if (!hasDraggedBeyondSlop && (pointerPosition - startPointerPosition).getDistance() > touchSlopPx) {
+        if (!hasDraggedBeyondSlop && (pointerPosition - startPointerPosition).getDistance() > dragThresholdPx) {
             hasDraggedBeyondSlop = true
         }
         if (hasDraggedBeyondSlop) {
@@ -119,6 +125,7 @@ class GridDragDropState(
     }
 
     fun onDragEnd() {
+        if (draggingKey == null) return
         val wasDrag = hasDraggedBeyondSlop
         val dataIdx = draggingDataIndex
         reset()
@@ -224,12 +231,15 @@ fun rememberGridDragDropState(
     val viewConfig = LocalViewConfiguration.current
     val edgeScrollZonePx = with(density) { 64.dp.toPx() }
     val maxScrollStepPx = with(density) { 18.dp.toPx() }
+    val longPressSlopPx = maxOf(viewConfig.touchSlop * 2f, with(density) { 20.dp.toPx() })
+    val dragThresholdPx = maxOf(viewConfig.touchSlop * 2f, with(density) { 20.dp.toPx() })
 
     val state = remember(lazyGridState) {
         GridDragDropState(
             lazyGridState = lazyGridState,
             haptic = haptic,
-            touchSlopPx = viewConfig.touchSlop,
+            longPressSlopPx = longPressSlopPx,
+            dragThresholdPx = dragThresholdPx,
             edgeScrollZonePx = edgeScrollZonePx,
             maxScrollStepPx = maxScrollStepPx,
         )
@@ -264,16 +274,64 @@ fun Modifier.gridDragDropGesture(
 ): Modifier {
     if (!enabled) return this
     return this.pointerInput(dragDropState) {
-        detectDragGesturesAfterLongPress(
-            onDragStart = { offset -> dragDropState.onDragStart(offset) },
-            onDrag = { change, dragAmount ->
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val longPress = awaitLongPress(
+                down = down,
+                slopPx = dragDropState.longPressSlopPx,
+            ) ?: return@awaitEachGesture
+
+            val handled = dragDropState.onDragStart(longPress.position)
+            if (!handled) return@awaitEachGesture
+
+            // Consume all subsequent events on PointerEventPass.Initial so child clickable()
+            // never receives the UP event and never launches the app after a long press.
+            var lastPosition = longPress.position
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id }
+                if (change == null) {
+                    dragDropState.onDragCancel()
+                    break
+                }
+                if (!change.pressed) {
+                    change.consume()
+                    dragDropState.onDragEnd()
+                    break
+                }
+                val delta = change.position - lastPosition
+                lastPosition = change.position
                 change.consume()
-                dragDropState.onDrag(dragAmount)
-            },
-            onDragEnd = { dragDropState.onDragEnd() },
-            onDragCancel = { dragDropState.onDragCancel() },
-        )
+                if (dragDropState.isDragging && delta != Offset.Zero) {
+                    dragDropState.onDrag(delta)
+                }
+            }
+        }
     }
+}
+
+private suspend fun AwaitPointerEventScope.awaitLongPress(
+    down: PointerInputChange,
+    slopPx: Float,
+): PointerInputChange? {
+    var currentChange = down
+    var canceled = false
+    val result = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Main)
+            val change = event.changes.firstOrNull { it.id == down.id }
+            if (change == null || !change.pressed || change.isConsumed) {
+                canceled = true
+                return@withTimeoutOrNull false
+            }
+            currentChange = change
+            if ((change.position - down.position).getDistance() > slopPx) {
+                canceled = true
+                return@withTimeoutOrNull false
+            }
+        }
+    }
+    return if (result == null && !canceled) currentChange else null
 }
 
 @Composable

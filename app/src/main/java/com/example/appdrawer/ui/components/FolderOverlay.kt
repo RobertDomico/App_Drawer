@@ -251,6 +251,7 @@ fun FolderOverlay(
                                 lazyGridState = folderGridState,
                                 headerItemCount = 0,
                                 itemCount = active.apps.size,
+                                canDrag = { active.apps.size > 1 },
                                 onMove = { from, to ->
                                     onReorderApps(active.folder.id, from, to)
                                 },
@@ -264,6 +265,7 @@ fun FolderOverlay(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .padding(horizontal = 12.dp)
                                     .heightIn(max = 420.dp),
                             ) {
                                 LazyVerticalGrid(
@@ -272,7 +274,7 @@ fun FolderOverlay(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .gridDragDropGesture(dragDropState),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    contentPadding = PaddingValues(vertical = 4.dp),
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
@@ -286,7 +288,11 @@ fun FolderOverlay(
                                             repository = repository,
                                             iconSize = 50.dp,
                                             iconShape = iconShape,
-                                            onClick = { onAppClick(app) },
+                                            onClick = {
+                                                if (!dragDropState.isDragging) {
+                                                    onAppClick(app)
+                                                }
+                                            },
                                             onLongClick = null,
                                             modifier = Modifier
                                                 .animateItem()
