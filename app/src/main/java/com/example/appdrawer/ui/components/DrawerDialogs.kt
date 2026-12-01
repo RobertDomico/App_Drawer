@@ -890,6 +890,15 @@ fun DrawerSettingsSheet(
             Spacer(modifier = Modifier.height(6.dp))
 
             SettingsSwitchRow(
+                title = "Always open keyboard",
+                subtitle = "Focus search and open the keyboard when opening the drawer",
+                checked = settings.alwaysOpenKeyboard,
+                onCheckedChange = { checked ->
+                    onUpdateSettings { it.copy(alwaysOpenKeyboard = checked) }
+                },
+            )
+
+            SettingsSwitchRow(
                 title = "Themed icons",
                 subtitle = "Use monochrome Material You icons matching your theme",
                 checked = settings.themedIcons,

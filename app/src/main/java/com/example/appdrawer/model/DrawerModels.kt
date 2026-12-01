@@ -34,6 +34,7 @@ data class DrawerSettings(
     val folderPlacement: FolderPlacement = FolderPlacement.TOP,
     val iconShape: IconShape = IconShape.CIRCLE,
     val themedIcons: Boolean = false,
+    val alwaysOpenKeyboard: Boolean = false,
     val hideAppsInFolders: Boolean = true,
     val showSuggestions: Boolean = true,
     val showNotificationDots: Boolean = true,

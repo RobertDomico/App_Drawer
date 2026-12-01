@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -42,8 +43,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -54,6 +57,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -89,8 +94,11 @@ fun AppDrawerScreen(
     val gridState = rememberLazyGridState()
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val windowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val searchFocusRequester = remember { FocusRequester() }
     val visibleAppsByKey = remember(state.allApps, state.hiddenAppKeys) {
         state.visibleApps.associateBy { it.key }
     }
@@ -163,19 +171,59 @@ fun AppDrawerScreen(
 
     val currentCanPullDownToClose by rememberUpdatedState(::canPullDownToClose)
     val currentFinishPullGesture by rememberUpdatedState(::finishPullGesture)
+    val currentAlwaysOpenKeyboard by rememberUpdatedState(state.settings.alwaysOpenKeyboard)
+    val currentOpenFolderId by rememberUpdatedState(state.openFolderId)
+    val currentActiveDialog by rememberUpdatedState(state.activeDialog)
+    var pendingKeyboardOpen by remember { mutableStateOf(state.settings.alwaysOpenKeyboard) }
 
-    // Reset pull-down state once the activity is stopped in background or started again
+    // Reset pull-down state and schedule auto-keyboard when returning to the drawer
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP || event == Lifecycle.Event.ON_START) {
-                settleJob?.cancel()
-                pullDownOffsetPx = 0f
-                isDismissing = false
-                scrolledGridDuringGesture = false
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    settleJob?.cancel()
+                    pullDownOffsetPx = 0f
+                    isDismissing = false
+                    scrolledGridDuringGesture = false
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                }
+
+                Lifecycle.Event.ON_START -> {
+                    settleJob?.cancel()
+                    pullDownOffsetPx = 0f
+                    isDismissing = false
+                    scrolledGridDuringGesture = false
+                }
+
+                Lifecycle.Event.ON_RESUME -> {
+                    pendingKeyboardOpen =
+                        currentAlwaysOpenKeyboard &&
+                            (currentOpenFolderId == null) &&
+                            (currentActiveDialog == null)
+                }
+
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(pendingKeyboardOpen, windowInfo.isWindowFocused) {
+        if (
+            pendingKeyboardOpen &&
+            windowInfo.isWindowFocused &&
+            currentAlwaysOpenKeyboard &&
+            (currentOpenFolderId == null) &&
+            (currentActiveDialog == null) &&
+            !isDismissing
+        ) {
+            withFrameNanos { }
+            runCatching { searchFocusRequester.requestFocus() }
+            keyboardController?.show()
+            pendingKeyboardOpen = false
+        }
     }
 
     val pullToDismissConnection = remember {
@@ -198,6 +246,9 @@ fun AppDrawerScreen(
             ): Offset {
                 if (consumed.y != 0f) {
                     scrolledGridDuringGesture = true
+                    if (source == NestedScrollSource.UserInput) {
+                        keyboardController?.hide()
+                    }
                 }
                 if (
                     source == NestedScrollSource.UserInput &&
@@ -327,6 +378,7 @@ fun AppDrawerScreen(
                             focusManager.clearFocus()
                             viewModel.showDialog(DrawerDialog.Settings)
                         },
+                        focusRequester = searchFocusRequester,
                         modifier = searchBarWidthModifier.padding(
                             start = if (layoutSpec.isUnfoldedOrLarge) 24.dp else 16.dp,
                             end = if (layoutSpec.isUnfoldedOrLarge) 24.dp else 16.dp,
