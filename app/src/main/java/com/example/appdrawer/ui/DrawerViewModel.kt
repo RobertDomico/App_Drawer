@@ -424,6 +424,32 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { s -> recompute(s.copy(folders = updatedFolders)) }
     }
 
+    fun sortFolderAppsAlphabetically(folderId: String) {
+        val state = _uiState.value
+        val folder = state.folders.firstOrNull { it.id == folderId } ?: return
+        if (folder.appKeys.size <= 1) return
+
+        val appsByKey = state.allApps.associateBy { it.key }
+        val collator = Collator.getInstance().apply {
+            strength = Collator.PRIMARY
+        }
+        val (resolved, unresolved) = folder.appKeys.partition { it in appsByKey }
+        val sortedResolved = resolved.sortedWith { a, b ->
+            val labelA = appsByKey[a]?.label.orEmpty()
+            val labelB = appsByKey[b]?.label.orEmpty()
+            val cmp = collator.compare(labelA, labelB)
+            if (cmp != 0) cmp else a.compareTo(b)
+        }
+        val updatedKeys = sortedResolved + unresolved
+        if (updatedKeys == folder.appKeys) return
+
+        val updatedFolders = state.folders.map {
+            if (it.id == folderId) it.copy(appKeys = updatedKeys) else it
+        }
+        persistFolders(updatedFolders)
+        _uiState.update { s -> recompute(s.copy(folders = updatedFolders)) }
+    }
+
     fun updateSettings(transform: (DrawerSettings) -> DrawerSettings) {
         val updated = transform(_uiState.value.settings)
         storage.saveSettings(updated)

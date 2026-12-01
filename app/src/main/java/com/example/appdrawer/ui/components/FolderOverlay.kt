@@ -73,6 +73,7 @@ fun FolderOverlay(
     onAppClick: (AppEntry) -> Unit,
     onAppLongClick: (AppEntry, folderId: String) -> Unit,
     onReorderApps: (folderId: String, fromIndex: Int, toIndex: Int) -> Unit,
+    onSortAlphabetically: (folderId: String) -> Unit,
     onRenameFolder: (folderId: String, newName: String) -> Unit,
     onEditAppsClick: (folderId: String) -> Unit,
     onDeleteFolderClick: (folderId: String) -> Unit,
@@ -202,6 +203,18 @@ fun FolderOverlay(
                                             isEditingName = true
                                         },
                                 )
+                                IconButton(
+                                    onClick = { onSortAlphabetically(active.folder.id) },
+                                    enabled = active.apps.size > 1,
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_sort_by_alpha),
+                                        contentDescription = "Sort apps alphabetically",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                                            alpha = if (active.apps.size > 1) 1f else 0.38f,
+                                        ),
+                                    )
+                                }
                                 IconButton(onClick = { onEditAppsClick(active.folder.id) }) {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_add),

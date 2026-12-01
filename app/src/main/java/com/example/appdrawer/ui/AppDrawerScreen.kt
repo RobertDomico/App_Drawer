@@ -511,6 +511,7 @@ fun AppDrawerScreen(
                     )
                 },
                 onReorderApps = viewModel::reorderFolderApps,
+                onSortAlphabetically = viewModel::sortFolderAppsAlphabetically,
                 onRenameFolder = viewModel::renameFolder,
                 onEditAppsClick = { folderId ->
                     viewModel.showDialog(DrawerDialog.EditFolderApps(folderId))

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- One-tap alphabetical (**A–Z**) sort button in the open folder header (next to the add and delete icons) to sort apps inside a folder alphabetically.
 - Pixel-style notification dots on app icons (main grid, suggested row, search results, and inside folders) and folder icons via an opt-in `NotificationListenerService`, with a Notification dots toggle and direct Notification access link in Settings.
 - Pixel Launcher–style swipe-down-at-top-to-close gesture with translucent window reveal, rounded top corners, and spring-back cancellation.
 - Uniform Pixel icon shape enforcement across adaptive and legacy icons (`Circle`, `Square`, `Squircle`, `4-sided cookie`, `7-sided cookie`, and `Arch`) configurable in Settings.
