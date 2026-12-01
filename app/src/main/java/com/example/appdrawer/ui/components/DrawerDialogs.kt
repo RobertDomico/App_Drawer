@@ -176,54 +176,73 @@ fun FolderAppPickerSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(bottom = 16.dp),
-            ) {
-                items(
-                    items = displayedApps,
-                    key = { it.key },
-                ) { app ->
-                    val isChecked = app.key in selectedKeys
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                selectedKeys = if (isChecked) {
-                                    selectedKeys - app.key
-                                } else {
-                                    selectedKeys + app.key
+            if (displayedApps.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (allApps.isEmpty()) {
+                            "All apps are already in other folders"
+                        } else {
+                            "No matching apps"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(bottom = 16.dp),
+                ) {
+                    items(
+                        items = displayedApps,
+                        key = { it.key },
+                    ) { app ->
+                        val isChecked = app.key in selectedKeys
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectedKeys = if (isChecked) {
+                                        selectedKeys - app.key
+                                    } else {
+                                        selectedKeys + app.key
+                                    }
                                 }
-                            }
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        AppIconImage(
-                            app = app,
-                            repository = repository,
-                            size = 40.dp,
-                            iconShape = iconShape,
-                        )
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Text(
-                            text = app.label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Checkbox(
-                            checked = isChecked,
-                            onCheckedChange = { checked ->
-                                selectedKeys = if (checked) {
-                                    selectedKeys + app.key
-                                } else {
-                                    selectedKeys - app.key
-                                }
-                            },
-                        )
+                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AppIconImage(
+                                app = app,
+                                repository = repository,
+                                size = 40.dp,
+                                iconShape = iconShape,
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Text(
+                                text = app.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Checkbox(
+                                checked = isChecked,
+                                onCheckedChange = { checked ->
+                                    selectedKeys = if (checked) {
+                                        selectedKeys + app.key
+                                    } else {
+                                        selectedKeys - app.key
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }

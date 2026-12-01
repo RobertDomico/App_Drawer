@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hide/unhide specific apps from the drawer with a dedicated Hidden Apps management sheet in Settings.
 - GitHub repository documentation (`README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, `LICENSE`, and issue/PR templates).
 
+### Changed
+- Enforced single-folder membership so each app can belong to at most one folder, hiding apps already in other folders from the folder app picker and automatically deduplicating saved folders on startup.
+
 ## [1.0.0] - 2026-11-30
 
 ### Added

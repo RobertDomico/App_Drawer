@@ -82,12 +82,25 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _uiState = MutableStateFlow(
         DrawerUiState(
-            folders = storage.loadFolders(),
+            folders = loadAndDeduplicateFolders(),
             hiddenAppKeys = storage.loadHiddenApps(),
             settings = storage.loadSettings(),
         ),
     )
     val uiState: StateFlow<DrawerUiState> = _uiState.asStateFlow()
+
+    private fun loadAndDeduplicateFolders(): List<AppFolder> {
+        val loaded = storage.loadFolders()
+        val seen = HashSet<String>()
+        val deduplicated = loaded.map { folder ->
+            val uniqueKeys = folder.appKeys.filter { seen.add(it) }
+            if (uniqueKeys.size == folder.appKeys.size) folder else folder.copy(appKeys = uniqueKeys)
+        }
+        if (deduplicated != loaded) {
+            storage.saveFolders(deduplicated)
+        }
+        return deduplicated
+    }
 
     init {
         refreshApps()
@@ -204,12 +217,21 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun createFolder(name: String, appKeys: List<String>) {
         val trimmed = name.trim().ifEmpty { "Folder" }
+        val uniqueAppKeys = appKeys.distinct()
+        val selectedSet = uniqueAppKeys.toHashSet()
+        val cleanedFolders = _uiState.value.folders.map { folder ->
+            if (folder.appKeys.any { it in selectedSet }) {
+                folder.copy(appKeys = folder.appKeys.filterNot { it in selectedSet })
+            } else {
+                folder
+            }
+        }
         val newFolder = AppFolder(
             id = UUID.randomUUID().toString(),
             name = trimmed,
-            appKeys = appKeys.distinct(),
+            appKeys = uniqueAppKeys,
         )
-        val updatedFolders = _uiState.value.folders + newFolder
+        val updatedFolders = cleanedFolders + newFolder
         persistFolders(updatedFolders)
         _uiState.update { state ->
             recompute(
@@ -239,15 +261,22 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun updateFolderApps(folderId: String, appKeys: List<String>) {
+        val uniqueAppKeys = appKeys.distinct()
+        val newSet = uniqueAppKeys.toHashSet()
         val updatedFolders = _uiState.value.folders.map { folder ->
-            if (folder.id == folderId) {
-                val newSet = appKeys.toHashSet()
-                val retained = folder.appKeys.filter { it in newSet }
-                val retainedSet = retained.toHashSet()
-                val added = appKeys.filterNot { it in retainedSet }
-                folder.copy(appKeys = (retained + added).distinct())
-            } else {
-                folder
+            when {
+                folder.id == folderId -> {
+                    val retained = folder.appKeys.filter { it in newSet }
+                    val retainedSet = retained.toHashSet()
+                    val added = uniqueAppKeys.filterNot { it in retainedSet }
+                    folder.copy(appKeys = (retained + added).distinct())
+                }
+
+                folder.appKeys.any { it in newSet } -> {
+                    folder.copy(appKeys = folder.appKeys.filterNot { it in newSet })
+                }
+
+                else -> folder
             }
         }
         persistFolders(updatedFolders)
@@ -264,7 +293,6 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
     fun addOrMoveAppToFolder(
         appKey: String,
         targetFolderId: String,
-        sourceFolderId: String? = null,
     ) {
         val updatedFolders = _uiState.value.folders.map { folder ->
             when {
@@ -273,7 +301,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
                     else folder.copy(appKeys = folder.appKeys + appKey)
                 }
 
-                (sourceFolderId != null) && (folder.id == sourceFolderId) -> {
+                appKey in folder.appKeys -> {
                     folder.copy(appKeys = folder.appKeys.filterNot { it == appKey })
                 }
 

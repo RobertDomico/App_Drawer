@@ -599,12 +599,27 @@ fun AppDrawerScreen(
     val iconShape = state.settings.iconShape
     when (val dialog = state.activeDialog) {
         is DrawerDialog.CreateFolder -> {
+            val pickerApps = remember(
+                state.allApps,
+                state.hiddenAppKeys,
+                state.folders,
+                dialog.initialAppKeys,
+            ) {
+                val keysInExistingFolders = state.folders
+                    .asSequence()
+                    .flatMap { it.appKeys.asSequence() }
+                    .toHashSet()
+                state.allApps.filter { app ->
+                    app.key in dialog.initialAppKeys ||
+                        (app.key !in state.hiddenAppKeys && app.key !in keysInExistingFolders)
+                }
+            }
             FolderAppPickerSheet(
                 title = "New folder",
                 confirmLabel = "Create",
                 showNameInput = true,
                 initialName = "",
-                allApps = state.visibleApps,
+                allApps = pickerApps,
                 initialSelectedKeys = dialog.initialAppKeys,
                 repository = viewModel.repository,
                 iconShape = iconShape,
@@ -618,9 +633,22 @@ fun AppDrawerScreen(
         is DrawerDialog.EditFolderApps -> {
             val folder = state.folders.firstOrNull { it.id == dialog.folderId }
             if (folder != null) {
-                val pickerApps = remember(state.allApps, state.hiddenAppKeys, folder.appKeys) {
+                val pickerApps = remember(
+                    state.allApps,
+                    state.hiddenAppKeys,
+                    state.folders,
+                    folder.id,
+                ) {
                     val folderSet = folder.appKeys.toHashSet()
-                    state.allApps.filter { it.key !in state.hiddenAppKeys || it.key in folderSet }
+                    val keysInOtherFolders = state.folders
+                        .asSequence()
+                        .filter { it.id != folder.id }
+                        .flatMap { it.appKeys.asSequence() }
+                        .toHashSet()
+                    state.allApps.filter { app ->
+                        app.key in folderSet ||
+                            (app.key !in state.hiddenAppKeys && app.key !in keysInOtherFolders)
+                    }
                 }
                 FolderAppPickerSheet(
                     title = folder.name,
@@ -655,8 +683,9 @@ fun AppDrawerScreen(
         is DrawerDialog.AppOptions -> {
             val containingFolder = dialog.containingFolderId?.let { id ->
                 state.folders.firstOrNull { it.id == id }
-            }
-            val otherFoldersExist = state.folders.any { it.id != dialog.containingFolderId }
+            } ?: state.folders.firstOrNull { dialog.app.key in it.appKeys }
+            val effectiveFolderId = containingFolder?.id
+            val otherFoldersExist = state.folders.any { it.id != effectiveFolderId }
             AppOptionsSheet(
                 app = dialog.app,
                 containingFolder = containingFolder,
@@ -668,7 +697,7 @@ fun AppDrawerScreen(
                     viewModel.showDialog(
                         DrawerDialog.PickFolderForApp(
                             app = dialog.app,
-                            currentFolderId = dialog.containingFolderId,
+                            currentFolderId = effectiveFolderId,
                         ),
                     )
                 },
@@ -678,7 +707,7 @@ fun AppDrawerScreen(
                     )
                 },
                 onRemoveFromFolder = {
-                    dialog.containingFolderId?.let { folderId ->
+                    effectiveFolderId?.let { folderId ->
                         viewModel.removeAppFromFolder(dialog.app.key, folderId)
                     }
                 },
@@ -701,7 +730,6 @@ fun AppDrawerScreen(
                     viewModel.addOrMoveAppToFolder(
                         appKey = dialog.app.key,
                         targetFolderId = targetFolder.id,
-                        sourceFolderId = dialog.currentFolderId,
                     )
                 },
                 onCreateNewFolder = {
