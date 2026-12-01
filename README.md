@@ -13,7 +13,7 @@ A Pixel Launcher–inspired Android app drawer built with **Jetpack Compose** an
 
 - **Pixel Launcher Aesthetic & Dynamic Color** — Edge-to-edge Material 3 UI with Material You dynamic color theming on Android 12+ and an adaptive monochrome launcher icon.
 - **Swipe Down at Top to Close** — Pulling down when already at the top of the app list interactively slides and fades the drawer down to reveal the home screen underneath, matching the Pixel Launcher gesture.
-- **Folder Organization** — Create, rename, edit, and delete folders with 2×2 preview badges. Each app belongs to at most one folder (apps already in another folder are hidden when adding apps to a folder), and you can pin folders to the top or sort them alphabetically alongside your apps, with an option to hide foldered apps from the main list.
+- **Folder Organization** — Create, rename, edit, and delete folders with 2×2 preview badges and adaptive square open-folder grids (`1×1`, `2×1`, `2×2`, `3×3`, expanding to 4 columns for 10+ apps). Each app belongs to at most one folder (apps already in another folder are hidden when adding apps to a folder), and you can pin folders to the top or sort them alphabetically alongside your apps, with an option to hide foldered apps from the main list.
 - **Alphabetical Main Screen & Drag-and-Drop Inside Folders** — Both apps and folders on the main screen stay strictly alphabetical (with folders either pinned at the top or mixed A–Z with apps), while apps inside open folders support long-press drag-and-drop reordering as well as one-tap A–Z alphabetical sorting from the folder header.
 - **Uniform Pixel Icon Shapes** — Enforces a consistent mask across both adaptive and legacy non-adaptive icons, configurable in Settings:
   - Circle (Pixel default)

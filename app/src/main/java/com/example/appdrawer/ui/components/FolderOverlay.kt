@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -121,6 +122,14 @@ fun FolderOverlay(
                 }
             }
 
+            val gridColumns = folderGridColumns(active.apps.size)
+            val cardMaxWidth = when {
+                active.apps.isEmpty() -> 300.dp
+                gridColumns <= 2 -> 280.dp
+                gridColumns == 3 -> 316.dp
+                else -> 388.dp
+            }
+
             AnimatedVisibility(
                 visible = folderItem != null,
                 enter = scaleIn(initialScale = 0.88f, animationSpec = tween(200)) + fadeIn(tween(180)),
@@ -128,8 +137,9 @@ fun FolderOverlay(
             ) {
                 Surface(
                     modifier = Modifier
-                        .fillMaxWidth()
                         .padding(horizontal = 24.dp)
+                        .widthIn(max = cardMaxWidth)
+                        .fillMaxWidth()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -144,6 +154,7 @@ fun FolderOverlay(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 18.dp, bottom = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // Folder header with inline editable title & actions
                         Row(
@@ -276,14 +287,28 @@ fun FolderOverlay(
                                 },
                             )
 
-                            Box(
-                                modifier = Modifier
+                            val gridBoxModifier = when (gridColumns) {
+                                1 -> Modifier
+                                    .padding(horizontal = 12.dp)
+                                    .widthIn(max = 96.dp)
+                                    .fillMaxWidth()
+                                    .heightIn(max = 420.dp)
+
+                                2 -> Modifier
+                                    .padding(horizontal = 12.dp)
+                                    .widthIn(max = 192.dp)
+                                    .fillMaxWidth()
+                                    .heightIn(max = 420.dp)
+
+                                else -> Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp)
-                                    .heightIn(max = 420.dp),
-                            ) {
+                                    .heightIn(max = 420.dp)
+                            }
+
+                            Box(modifier = gridBoxModifier) {
                                 LazyVerticalGrid(
-                                    columns = GridCells.Fixed(4),
+                                    columns = GridCells.Fixed(gridColumns),
                                     state = folderGridState,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -341,4 +366,11 @@ fun FolderOverlay(
             }
         }
     }
+}
+
+private fun folderGridColumns(itemCount: Int): Int = when {
+    itemCount <= 1 -> 1
+    itemCount <= 4 -> 2
+    itemCount <= 9 -> 3
+    else -> 4
 }
