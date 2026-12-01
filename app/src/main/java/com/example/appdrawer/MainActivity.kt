@@ -54,6 +54,9 @@ class MainActivity : ComponentActivity() {
                     onDismissDrawer = {
                         moveTaskToBack(true)
                     },
+                    onAppLaunched = {
+                        finishAndRemoveTask()
+                    },
                 )
             }
         }

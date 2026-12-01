@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.appdrawer.model.AppEntry
 import com.example.appdrawer.model.DrawerItem
 import com.example.appdrawer.ui.components.AlphabetFastScroller
 import com.example.appdrawer.ui.components.AppGridTile
@@ -76,6 +77,7 @@ import kotlinx.coroutines.launch
 fun AppDrawerScreen(
     viewModel: DrawerViewModel,
     onDismissDrawer: () -> Unit,
+    onAppLaunched: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -86,6 +88,13 @@ fun AppDrawerScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val visibleAppsByKey = remember(state.allApps, state.hiddenAppKeys) {
         state.visibleApps.associateBy { it.key }
+    }
+
+    fun launchAndClose(app: AppEntry) {
+        focusManager.clearFocus()
+        if (viewModel.launchApp(app)) {
+            onAppLaunched()
+        }
     }
 
     // Pull-down-at-top-to-close state (Pixel Launcher style)
@@ -285,7 +294,9 @@ fun AppDrawerScreen(
                         },
                         onSearchAction = {
                             focusManager.clearFocus()
-                            viewModel.launchTopSearchMatch()
+                            if (viewModel.launchTopSearchMatch()) {
+                                onAppLaunched()
+                            }
                         },
                         onCreateFolderClick = {
                             focusManager.clearFocus()
@@ -381,10 +392,7 @@ fun AppDrawerScreen(
                                                                 iconSize = iconSize,
                                                                 iconShape = iconShape,
                                                                 hasNotification = app.packageName in notificationPackages,
-                                                                onClick = {
-                                                                    focusManager.clearFocus()
-                                                                    viewModel.launchApp(app)
-                                                                },
+                                                                onClick = { launchAndClose(app) },
                                                                 onLongClick = {
                                                                     focusManager.clearFocus()
                                                                     viewModel.showDialog(
@@ -426,10 +434,7 @@ fun AppDrawerScreen(
                                                 iconSize = iconSize,
                                                 iconShape = iconShape,
                                                 hasNotification = item.entry.packageName in notificationPackages,
-                                                onClick = {
-                                                    focusManager.clearFocus()
-                                                    viewModel.launchApp(item.entry)
-                                                },
+                                                onClick = { launchAndClose(item.entry) },
                                                 onLongClick = {
                                                     focusManager.clearFocus()
                                                     viewModel.showDialog(
@@ -498,10 +503,7 @@ fun AppDrawerScreen(
                 iconShape = state.settings.iconShape,
                 notificationPackages = state.activeNotificationPackages,
                 onDismiss = viewModel::closeFolder,
-                onAppClick = { app ->
-                    focusManager.clearFocus()
-                    viewModel.launchApp(app)
-                },
+                onAppClick = ::launchAndClose,
                 onAppLongClick = { app, folderId ->
                     viewModel.showDialog(
                         DrawerDialog.AppOptions(

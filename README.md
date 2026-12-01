@@ -12,7 +12,7 @@ A Pixel Launcher–inspired Android app drawer built with **Jetpack Compose** an
 ## Features
 
 - **Pixel Launcher Aesthetic & Dynamic Color** — Edge-to-edge Material 3 UI with Material You dynamic color theming on Android 12+ and an adaptive monochrome launcher icon.
-- **Swipe Down at Top to Close** — Pulling down when already at the top of the app list interactively slides and fades the drawer down to reveal the home screen underneath, matching the Pixel Launcher gesture.
+- **Swipe Down at Top to Close & Auto-Close on Launch** — Pulling down when already at the top of the app list interactively slides and fades the drawer down to reveal the home screen underneath, and launching any app automatically closes the drawer and removes it from Recents (while keeping app icons cached in memory for instant reopening).
 - **Folder Organization** — Create, rename, edit, and delete folders with 2×2 preview badges and adaptive square open-folder grids (`1×1`, `2×1`, `2×2`, `3×3`, expanding to 4 columns for 10+ apps). Each app belongs to at most one folder (apps already in another folder are hidden when adding apps to a folder), and you can pin folders to the top or sort them alphabetically alongside your apps, with an option to hide foldered apps from the main list.
 - **Alphabetical Main Screen & Drag-and-Drop Inside Folders** — Both apps and folders on the main screen stay strictly alphabetical (with folders either pinned at the top or mixed A–Z with apps), while apps inside open folders support long-press drag-and-drop reordering as well as one-tap A–Z alphabetical sorting from the folder header.
 - **Uniform Pixel Icon Shapes** — Enforces a consistent mask across both adaptive and legacy non-adaptive icons, configurable in Settings:
@@ -80,7 +80,7 @@ cd App_Drawer
 
 ## Usage & Gestures
 
-- **Open an app or folder:** Tap any app icon or folder tile.
+- **Open an app or folder:** Tap any app icon to launch it (the drawer automatically closes behind it, just like the system app drawer), or tap a folder tile to expand it.
 - **Close the drawer:** When scrolled to the top of the list, swipe down anywhere on the app grid or search bar.
 - **App / Folder options:** Long-press an app to add/move it to a folder, hide it, or open system App Info. Long-press a folder to rename, edit apps, or delete it.
 - **Reorder or sort apps in a folder:** Open a folder, then long-press and drag apps to arrange them in your preferred order, or tap the **A–Z** sort button in the folder header to alphabetize them.

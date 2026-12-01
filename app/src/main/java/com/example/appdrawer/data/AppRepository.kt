@@ -32,11 +32,7 @@ class AppRepository(private val context: Context) {
 
     private val packageManager: PackageManager = context.packageManager
 
-    private val iconCache = object : LruCache<String, ImageBitmap>(MAX_CACHE_BYTES) {
-        override fun sizeOf(key: String, value: ImageBitmap): Int {
-            return value.width * value.height * 4
-        }
-    }
+    fun getCachedApps(): List<AppEntry> = cachedApps
 
     suspend fun loadInstalledApps(): List<AppEntry> = withContext(Dispatchers.IO) {
         val launcherIntent = Intent(Intent.ACTION_MAIN).apply {
@@ -81,6 +77,7 @@ class AppRepository(private val context: Context) {
             val cmp = collator.compare(a.label, b.label)
             if (cmp != 0) cmp else a.key.compareTo(b.key)
         }
+        cachedApps = apps
         apps
     }
 
@@ -265,5 +262,14 @@ class AppRepository(private val context: Context) {
 
     companion object {
         private const val MAX_CACHE_BYTES = 24 * 1024 * 1024
+
+        @Volatile
+        private var cachedApps: List<AppEntry> = emptyList()
+
+        private val iconCache = object : LruCache<String, ImageBitmap>(MAX_CACHE_BYTES) {
+            override fun sizeOf(key: String, value: ImageBitmap): Int {
+                return value.width * value.height * 4
+            }
+        }
     }
 }

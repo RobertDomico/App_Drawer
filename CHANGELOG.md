@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub repository documentation (`README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, `LICENSE`, and issue/PR templates).
 
 ### Changed
+- Automatically close App Drawer (`finishAndRemoveTask()`) whenever an app is launched from the main grid, suggested row, search results, or a folder, while caching the installed app list and shaped icons across activity instances for instant reopening.
 - Adapted open folder grid sizing to stay compact and square (`1×1`, `2×1`, `2×2`, `3×3`) before expanding to 4 columns with scrolling for folders with 10+ apps.
 - Enforced single-folder membership so each app can belong to at most one folder, hiding apps already in other folders from the folder app picker and automatically deduplicating saved folders on startup.
 - Sorted folders on the main page (and in the folder picker sheet) strictly alphabetically, whether pinned at the top or mixed with apps.

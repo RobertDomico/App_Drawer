@@ -90,13 +90,19 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
         storage.loadLaunchRecords().toMutableMap()
 
     private val _uiState = MutableStateFlow(
-        DrawerUiState(
-            folders = loadAndDeduplicateFolders(),
-            hiddenAppKeys = storage.loadHiddenApps(),
-            settings = storage.loadSettings(),
-            notificationPackages = NotificationBadgeStore.activePackages.value,
-            hasNotificationAccess = NotificationBadgeStore.isNotificationAccessGranted(application),
-        ),
+        run {
+            val cachedApps = repository.getCachedApps()
+            val initial = DrawerUiState(
+                isLoading = cachedApps.isEmpty(),
+                allApps = cachedApps,
+                folders = loadAndDeduplicateFolders(),
+                hiddenAppKeys = storage.loadHiddenApps(),
+                settings = storage.loadSettings(),
+                notificationPackages = NotificationBadgeStore.activePackages.value,
+                hasNotificationAccess = NotificationBadgeStore.isNotificationAccessGranted(application),
+            )
+            if (cachedApps.isNotEmpty()) recompute(initial) else initial
+        },
     )
     val uiState: StateFlow<DrawerUiState> = _uiState.asStateFlow()
 
@@ -171,41 +177,41 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
         onSearchQueryChange("")
     }
 
-    fun launchApp(app: AppEntry) {
-        if (repository.launchApp(app)) {
-            val now = System.currentTimeMillis()
-            val previous = launchRecords[app.key]
-            launchRecords[app.key] = LaunchRecord(
-                appKey = app.key,
-                count = (previous?.count ?: 0) + 1,
-                lastLaunchedAt = now,
+    fun launchApp(app: AppEntry): Boolean {
+        if (!repository.launchApp(app)) return false
+        val now = System.currentTimeMillis()
+        val previous = launchRecords[app.key]
+        launchRecords[app.key] = LaunchRecord(
+            appKey = app.key,
+            count = (previous?.count ?: 0) + 1,
+            lastLaunchedAt = now,
+        )
+        storage.saveLaunchRecords(launchRecords)
+        _uiState.update { state ->
+            recompute(
+                state.copy(
+                    searchQuery = "",
+                    openFolderId = null,
+                    activeDialog = null,
+                ),
             )
-            storage.saveLaunchRecords(launchRecords)
-            _uiState.update { state ->
-                recompute(
-                    state.copy(
-                        searchQuery = "",
-                        openFolderId = null,
-                        activeDialog = null,
-                    ),
-                )
-            }
         }
+        return true
     }
 
-    fun launchTopSearchMatch() {
+    fun launchTopSearchMatch(): Boolean {
         val state = _uiState.value
-        if (!state.isSearching) return
+        if (!state.isSearching) return false
         val firstApp = state.searchResults.firstOrNull { it is DrawerItem.App } as? DrawerItem.App
         if (firstApp != null) {
-            launchApp(firstApp.entry)
-            return
+            return launchApp(firstApp.entry)
         }
         val firstFolder =
             state.searchResults.firstOrNull { it is DrawerItem.Folder } as? DrawerItem.Folder
         if (firstFolder != null) {
             openFolder(firstFolder.folder.id)
         }
+        return false
     }
 
     fun openAppInfo(app: AppEntry) {
