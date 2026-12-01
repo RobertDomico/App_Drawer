@@ -64,6 +64,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.appdrawer.R
 import com.example.appdrawer.data.AppRepository
+import com.example.appdrawer.data.DrawerBackup
+import com.example.appdrawer.data.DrawerBackupCodec
 import com.example.appdrawer.model.AppEntry
 import com.example.appdrawer.model.AppFolder
 import com.example.appdrawer.model.DrawerSettings
@@ -753,12 +755,15 @@ fun RenameFolderDialog(
 @Composable
 fun DrawerSettingsSheet(
     settings: DrawerSettings,
+    folderCount: Int,
     hiddenAppCount: Int,
     hasNotificationAccess: Boolean,
     effectiveColumns: Int = settings.columns,
     isUnfoldedOrLarge: Boolean = false,
     onDismiss: () -> Unit,
     onManageHiddenApps: () -> Unit,
+    onExportBackup: () -> Unit,
+    onImportBackup: () -> Unit,
     onOpenNotificationAccessSettings: () -> Unit,
     onUpdateSettings: ((DrawerSettings) -> DrawerSettings) -> Unit,
 ) {
@@ -1007,8 +1012,137 @@ fun DrawerSettingsSheet(
                     modifier = Modifier.size(20.dp),
                 )
             }
+
+            Spacer(modifier = Modifier.height(4.dp))
+            HorizontalDivider()
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Text(
+                text = "Backup & restore",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onExportBackup)
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_backup_export),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Export backup (JSON)",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = "Save ${DrawerBackupCodec.formatCountsSummary(folderCount, hiddenAppCount)}, and settings",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onImportBackup)
+                    .padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_backup_import),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Import backup (JSON)",
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        text = "Restore folders, hidden apps, and settings from a file",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
+}
+
+@Composable
+fun ConfirmImportBackupDialog(
+    backup: DrawerBackup,
+    installedAppKeys: Set<String>,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    val totalFolderAppKeys = remember(backup.folders) {
+        backup.folders.sumOf { it.appKeys.size }
+    }
+    val missingFolderAppCount = remember(backup.folders, installedAppKeys) {
+        backup.folders.sumOf { folder -> folder.appKeys.count { it !in installedAppKeys } }
+    }
+    val folderText = "${backup.folders.size} ${if (backup.folders.size == 1) "folder" else "folders"}"
+    val hiddenText =
+        "${backup.hiddenAppKeys.size} ${if (backup.hiddenAppKeys.size == 1) "hidden app" else "hidden apps"}"
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Import backup?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "This will replace your current folders, hidden apps, and settings with:",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = buildString {
+                        append("• $folderText")
+                        if (totalFolderAppKeys > 0) {
+                            val appWord = if (totalFolderAppKeys == 1) "app" else "apps"
+                            append(" ($totalFolderAppKeys $appWord)")
+                        }
+                        append("\n• $hiddenText")
+                        append("\n• Saved drawer settings")
+                        if (backup.launchRecords.isNotEmpty()) {
+                            append("\n• Suggested app history")
+                        }
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                )
+                if (missingFolderAppCount > 0) {
+                    Text(
+                        text = "$missingFolderAppCount ${if (missingFolderAppCount == 1) "app in this backup isn't" else "apps in this backup aren't"} currently installed on this device; they will appear automatically if installed later.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text("Import")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
 }
 
 @Composable

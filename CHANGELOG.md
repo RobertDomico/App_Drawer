@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Export / Import Backup (JSON)** in Drawer Settings using Android's Storage Access Framework (no storage permissions required), allowing users to save and restore folders, hidden apps, drawer settings, and suggested app history with schema validation, single-folder deduplication, and a pre-import preview confirmation dialog.
 - **Always open keyboard** setting in Drawer Settings that automatically focuses the search bar and raises the keyboard whenever the drawer opens (while dismissing the keyboard cleanly when scrolling the app grid).
 - Unfolded / foldable adaptive layout (`AdaptiveLayout.kt`) that automatically expands the app grid and suggested apps row to 6–8 columns on unfolded foldables, tablets, and landscape windows, centers the search bar and grid with balanced margins, scales open folders up to 5 columns, switches folder picker and hidden-app sheets to 2-column grids, and preserves dialog/rename state across fold/unfold configuration changes.
 - Material You **Themed icons** (monochrome) toggle in Settings, rendering native `AdaptiveIconDrawable.monochrome` icons with your dynamic theme colors and generating a contrast-aware monochrome fallback for apps without a monochrome layer.

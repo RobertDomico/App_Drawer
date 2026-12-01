@@ -1,10 +1,13 @@
 package com.example.appdrawer.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.appdrawer.data.AppRepository
+import com.example.appdrawer.data.DrawerBackup
+import com.example.appdrawer.data.DrawerBackupCodec
 import com.example.appdrawer.data.DrawerStorage
 import com.example.appdrawer.data.NotificationBadgeStore
 import com.example.appdrawer.model.AppEntry
@@ -13,11 +16,15 @@ import com.example.appdrawer.model.DrawerItem
 import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.FolderPlacement
 import com.example.appdrawer.model.LaunchRecord
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.text.Collator
 import java.util.UUID
 
@@ -30,6 +37,7 @@ sealed interface DrawerDialog {
     data class PickFolderForApp(val app: AppEntry, val currentFolderId: String?) : DrawerDialog
     data object HiddenApps : DrawerDialog
     data object Settings : DrawerDialog
+    data class ConfirmImportBackup(val backup: DrawerBackup) : DrawerDialog
 }
 
 @Immutable
@@ -462,6 +470,91 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { state ->
             recompute(state.copy(settings = updated))
         }
+    }
+
+    suspend fun exportBackupToUri(uri: Uri): Result<String> {
+        val state = _uiState.value
+        val backup = DrawerBackup(
+            exportedAtMillis = System.currentTimeMillis(),
+            folders = state.folders,
+            settings = state.settings,
+            hiddenAppKeys = state.hiddenAppKeys,
+            launchRecords = launchRecords.toMap(),
+        )
+        val json = DrawerBackupCodec.encode(backup)
+        val resolver = getApplication<Application>().contentResolver
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val stream = runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull()
+                    ?: resolver.openOutputStream(uri)
+                    ?: throw IOException("Unable to open the selected file for writing.")
+                stream.use { out ->
+                    out.write(json.toByteArray(Charsets.UTF_8))
+                    out.flush()
+                }
+                val summary = DrawerBackupCodec.formatCountsSummary(
+                    folderCount = backup.folders.size,
+                    hiddenAppCount = backup.hiddenAppKeys.size,
+                )
+                "Backup exported ($summary)"
+            }
+        }
+    }
+
+    suspend fun readBackupFromUri(uri: Uri): Result<DrawerBackup> {
+        val resolver = getApplication<Application>().contentResolver
+        return withContext(Dispatchers.IO) {
+            val rawResult = runCatching {
+                val stream = resolver.openInputStream(uri)
+                    ?: throw IOException("Unable to open the selected file.")
+                stream.use { input ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var totalBytes = 0
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        totalBytes += read
+                        if (totalBytes > DrawerBackup.MAX_BACKUP_BYTES) {
+                            throw IllegalArgumentException(
+                                "Backup file is too large (maximum 5 MB).",
+                            )
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                    output.toString(Charsets.UTF_8.name())
+                }
+            }
+            rawResult.fold(
+                onSuccess = { DrawerBackupCodec.decode(it) },
+                onFailure = { Result.failure(it) },
+            )
+        }
+    }
+
+    fun applyBackup(backup: DrawerBackup): String {
+        storage.saveFolders(backup.folders)
+        storage.saveSettings(backup.settings)
+        storage.saveHiddenApps(backup.hiddenAppKeys)
+        storage.saveLaunchRecords(backup.launchRecords)
+
+        launchRecords = backup.launchRecords.toMutableMap()
+        _uiState.update { state ->
+            recompute(
+                state.copy(
+                    folders = backup.folders,
+                    hiddenAppKeys = backup.hiddenAppKeys,
+                    settings = backup.settings,
+                    openFolderId = null,
+                    activeDialog = null,
+                ),
+            )
+        }
+        val summary = DrawerBackupCodec.formatCountsSummary(
+            folderCount = backup.folders.size,
+            hiddenAppCount = backup.hiddenAppKeys.size,
+        )
+        return "Backup imported ($summary)"
     }
 
     private fun persistFolders(folders: List<AppFolder>) {

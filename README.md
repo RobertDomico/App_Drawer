@@ -20,8 +20,8 @@ A Pixel Launcher–inspired Android app drawer built with **Jetpack Compose** an
 - **A–Z Fast Scroller** — Touch-and-drag side index bar for jumping straight to any letter in the drawer.
 - **Notification Dots** — Displays Pixel-style Material You notification dots on apps and folders with active badge-eligible notifications (opt-in via Android's Notification access permission; toggleable in Settings).
 - **Hide Specific Apps** — Hide unwanted apps from the drawer and manage or unhide them anytime from Settings.
-- **Configurable Grid, Foldable Adaptive Layout & Automatic Backup** — Choose 4 or 5 base columns on folded phones, automatically expanding to 6–8 columns on unfolded foldables, tablets, and landscape displays (with centered search bar, wider 5-column open folders, 2-column app picker sheets, and full state preservation across fold/unfold changes). Folders, hidden apps, and preferences are stored locally and included in Android Auto Backup / device-to-device transfer rules.
-- **Privacy-First Permissions** — No `INTERNET` permission and no `QUERY_ALL_PACKAGES`; uses only a scoped `<queries>` declaration for launcher activities and an optional local-only `NotificationListenerService` for notification dots.
+- **Configurable Grid, Foldable Adaptive Layout & JSON Backup / Restore** — Choose 4 or 5 base columns on folded phones, automatically expanding to 6–8 columns on unfolded foldables, tablets, and landscape displays (with centered search bar, wider 5-column open folders, 2-column app picker sheets, and full state preservation across fold/unfold changes). Export and import your folders, hidden apps, settings, and suggested app history as a portable `.json` file via Android's Storage Access Framework (zero storage permissions), in addition to Android Auto Backup / device-to-device transfer rules.
+- **Privacy-First Permissions** — No `INTERNET` permission, no storage permissions, and no `QUERY_ALL_PACKAGES`; uses only a scoped `<queries>` declaration for launcher activities, Android's system file picker for optional JSON backups, and an optional local-only `NotificationListenerService` for notification dots.
 
 ---
 
@@ -78,7 +78,7 @@ cd App_Drawer
 - **Close the drawer:** When scrolled to the top of the list, swipe down anywhere on the app grid or search bar.
 - **App / Folder options:** Long-press an app to add/move it to a folder, hide it, or open system App Info. Long-press a folder to rename, edit apps, or delete it.
 - **Reorder or sort apps in a folder:** Open a folder, then long-press and drag apps to arrange them in your preferred order, or tap the **A–Z** sort button in the folder header to alphabetize them.
-- **Drawer settings:** Tap the tune/settings icon in the search bar to adjust grid columns, icon shape, folder placement, suggestions row, and hidden apps.
+- **Drawer settings:** Tap the tune/settings icon in the search bar to adjust grid columns, icon shape, themed icons, always-open keyboard, folder placement, suggestions row, hidden apps, and JSON backup export/import.
 
 ---
 
@@ -89,6 +89,7 @@ app/src/main/java/com/example/appdrawer/
 ├── MainActivity.kt                  # Single-task edge-to-edge host activity & package receiver
 ├── data/
 │   ├── AppRepository.kt                        # Launcher app discovery & uniform-shape icon rendering/caching
+│   ├── DrawerBackup.kt                         # Versioned JSON backup serialization, validation & sanitization
 │   ├── DrawerNotificationListenerService.kt    # Optional local NotificationListenerService for badge dots
 │   └── DrawerStorage.kt                        # Local JSON persistence in SharedPreferences
 ├── model/

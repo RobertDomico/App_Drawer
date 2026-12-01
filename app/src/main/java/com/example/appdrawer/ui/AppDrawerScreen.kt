@@ -1,6 +1,9 @@
 package com.example.appdrawer.ui
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
@@ -55,6 +58,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -64,12 +68,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.appdrawer.data.DrawerBackupCodec
 import com.example.appdrawer.model.AppEntry
 import com.example.appdrawer.model.DrawerItem
 import com.example.appdrawer.model.ThemedIconPalette
 import com.example.appdrawer.ui.components.AlphabetFastScroller
 import com.example.appdrawer.ui.components.AppGridTile
 import com.example.appdrawer.ui.components.AppOptionsSheet
+import com.example.appdrawer.ui.components.ConfirmImportBackupDialog
 import com.example.appdrawer.ui.components.DrawerSettingsSheet
 import com.example.appdrawer.ui.components.FolderAppPickerSheet
 import com.example.appdrawer.ui.components.FolderGridTile
@@ -96,11 +102,57 @@ fun AppDrawerScreen(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val windowInfo = LocalWindowInfo.current
+    val context = LocalContext.current
     val density = LocalDensity.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val searchFocusRequester = remember { FocusRequester() }
     val visibleAppsByKey = remember(state.allApps, state.hiddenAppKeys) {
         state.visibleApps.associateBy { it.key }
+    }
+    val installedAppKeys = remember(state.allApps) {
+        state.allApps.mapTo(HashSet(state.allApps.size)) { it.key }
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                viewModel.exportBackupToUri(uri).fold(
+                    onSuccess = { message ->
+                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                    },
+                    onFailure = { error ->
+                        Toast.makeText(
+                            context,
+                            error.message ?: "Failed to export backup.",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    },
+                )
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                viewModel.readBackupFromUri(uri).fold(
+                    onSuccess = { backup ->
+                        viewModel.showDialog(DrawerDialog.ConfirmImportBackup(backup))
+                    },
+                    onFailure = { error ->
+                        Toast.makeText(
+                            context,
+                            error.message ?: "Failed to read backup file.",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    },
+                )
+            }
+        }
     }
 
     fun launchAndClose(app: AppEntry) {
@@ -807,6 +859,7 @@ fun AppDrawerScreen(
         DrawerDialog.Settings -> {
             DrawerSettingsSheet(
                 settings = state.settings,
+                folderCount = state.folders.size,
                 hiddenAppCount = state.hiddenAppCount,
                 hasNotificationAccess = state.hasNotificationAccess,
                 effectiveColumns = layoutSpec.gridColumns,
@@ -815,8 +868,44 @@ fun AppDrawerScreen(
                 onManageHiddenApps = {
                     viewModel.showDialog(DrawerDialog.HiddenApps)
                 },
+                onExportBackup = {
+                    runCatching {
+                        exportBackupLauncher.launch(DrawerBackupCodec.defaultBackupFileName())
+                    }.onFailure {
+                        Toast.makeText(
+                            context,
+                            "No file picker available on this device.",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                },
+                onImportBackup = {
+                    runCatching {
+                        importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    }.onFailure {
+                        Toast.makeText(
+                            context,
+                            "No file picker available on this device.",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                },
                 onOpenNotificationAccessSettings = viewModel::openNotificationAccessSettings,
                 onUpdateSettings = viewModel::updateSettings,
+            )
+        }
+
+        is DrawerDialog.ConfirmImportBackup -> {
+            ConfirmImportBackupDialog(
+                backup = dialog.backup,
+                installedAppKeys = installedAppKeys,
+                onDismiss = {
+                    viewModel.showDialog(DrawerDialog.Settings)
+                },
+                onConfirm = {
+                    val message = viewModel.applyBackup(dialog.backup)
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                },
             )
         }
 

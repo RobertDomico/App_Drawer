@@ -1,0 +1,73 @@
+package com.example.appdrawer
+
+import com.example.appdrawer.data.DrawerBackupCodec
+import com.example.appdrawer.model.AppFolder
+import com.example.appdrawer.model.DrawerSettings
+import com.example.appdrawer.model.LaunchRecord
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class DrawerBackupTest {
+
+    @Test
+    fun sanitizeFolders_enforcesSingleFolderMembershipAndUniqueIds() {
+        val input = listOf(
+            AppFolder(id = "f1", name = "  Social  ", appKeys = listOf("app.a", "app.b", "app.a", "  ")),
+            AppFolder(id = "f1", name = "   ", appKeys = listOf("app.b", "app.c")),
+            AppFolder(id = "", name = "Tools", appKeys = listOf("app.d")),
+        )
+
+        val result = DrawerBackupCodec.sanitizeFolders(input)
+
+        assertEquals(3, result.size)
+        assertEquals("f1", result[0].id)
+        assertEquals("Social", result[0].name)
+        assertEquals(listOf("app.a", "app.b"), result[0].appKeys)
+
+        assertNotEquals("f1", result[1].id)
+        assertTrue(result[1].id.isNotBlank())
+        assertEquals("Folder", result[1].name)
+        assertEquals(listOf("app.c"), result[1].appKeys)
+
+        assertTrue(result[2].id.isNotBlank())
+        assertNotEquals(result[1].id, result[2].id)
+        assertEquals("Tools", result[2].name)
+        assertEquals(listOf("app.d"), result[2].appKeys)
+    }
+
+    @Test
+    fun sanitizeSettings_clampsColumnCount() {
+        assertEquals(4, DrawerBackupCodec.sanitizeSettings(DrawerSettings(columns = 2)).columns)
+        assertEquals(4, DrawerBackupCodec.sanitizeSettings(DrawerSettings(columns = 4)).columns)
+        assertEquals(5, DrawerBackupCodec.sanitizeSettings(DrawerSettings(columns = 5)).columns)
+        assertEquals(5, DrawerBackupCodec.sanitizeSettings(DrawerSettings(columns = 9)).columns)
+    }
+
+    @Test
+    fun sanitizeHiddenAppsAndLaunchRecords_filtersBlankAndClampsNegatives() {
+        val hidden = DrawerBackupCodec.sanitizeHiddenApps(setOf(" app.x ", "", "   ", "app.y"))
+        assertEquals(setOf("app.x", "app.y"), hidden)
+
+        val records = DrawerBackupCodec.sanitizeLaunchRecords(
+            mapOf(
+                "app.x" to LaunchRecord(" app.x ", count = 0, lastLaunchedAt = -50L),
+                "" to LaunchRecord("   ", count = 5, lastLaunchedAt = 100L),
+            ),
+        )
+        assertEquals(1, records.size)
+        assertEquals(LaunchRecord("app.x", count = 1, lastLaunchedAt = 0L), records["app.x"])
+    }
+
+    @Test
+    fun defaultBackupFileNameAndSummary_formatExpectedStrings() {
+        assertEquals(
+            "app-drawer-backup-2026-12-01.json",
+            DrawerBackupCodec.defaultBackupFileName(LocalDate.of(2026, 12, 1)),
+        )
+        assertEquals("1 folder, 1 hidden app", DrawerBackupCodec.formatCountsSummary(1, 1))
+        assertEquals("0 folders, 3 hidden apps", DrawerBackupCodec.formatCountsSummary(0, 3))
+    }
+}
