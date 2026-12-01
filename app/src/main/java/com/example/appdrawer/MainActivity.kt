@@ -52,7 +52,8 @@ class MainActivity : ComponentActivity() {
                 AppDrawerScreen(
                     viewModel = viewModel,
                     onDismissDrawer = {
-                        moveTaskToBack(true)
+                        finishAndRemoveTask()
+                        overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
                     },
                     onAppLaunched = {
                         finishAndRemoveTask()
