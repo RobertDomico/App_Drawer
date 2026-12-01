@@ -476,7 +476,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             strength = Collator.PRIMARY
         }
 
-        // Suggested apps: top N recently/frequently launched non-hidden apps
+        // Suggested apps: top recently/frequently launched non-hidden apps (UI slices to active column count)
         val suggested = if (state.settings.showSuggestions) {
             launchRecords.values
                 .asSequence()
@@ -485,7 +485,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
                     compareByDescending<LaunchRecord> { recencyFrequencyScore(it) }
                         .thenByDescending { it.lastLaunchedAt },
                 )
-                .take(state.settings.columns)
+                .take(MAX_SUGGESTED_APPS)
                 .mapNotNull { appsByKey[it.appKey] }
                 .toList()
         } else {
@@ -572,5 +572,9 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             ((System.currentTimeMillis() - record.lastLaunchedAt).coerceAtLeast(0L)) / 3_600_000.0
         val recencyBoost = 10.0 / (1.0 + ageHours / 12.0)
         return recencyBoost + kotlin.math.ln(record.count.toDouble() + 1.0) * 3.0
+    }
+
+    companion object {
+        private const val MAX_SUGGESTED_APPS = 8
     }
 }

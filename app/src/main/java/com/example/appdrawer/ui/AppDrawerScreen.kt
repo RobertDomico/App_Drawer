@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -259,6 +260,7 @@ fun AppDrawerScreen(
 
     val pullProgress = (pullDownOffsetPx / dismissSlideTargetPx).coerceIn(0f, 1f)
     val topCornerRadius = (pullProgress * 36f).coerceAtMost(28f).dp
+    val layoutSpec = rememberDrawerLayoutSpec(baseColumns = state.settings.columns)
     val themedPalette = if (state.settings.themedIcons) {
         ThemedIconPalette(
             backgroundColor = MaterialTheme.colorScheme.primaryContainer.toArgb(),
@@ -297,7 +299,13 @@ fun AppDrawerScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(directPullDownModifier),
+                    contentAlignment = Alignment.Center,
                 ) {
+                    val searchBarWidthModifier = if (layoutSpec.searchBarMaxWidth.value.isFinite()) {
+                        Modifier.widthIn(max = layoutSpec.searchBarMaxWidth)
+                    } else {
+                        Modifier
+                    }
                     PixelSearchBar(
                         query = state.searchQuery,
                         onQueryChange = viewModel::onSearchQueryChange,
@@ -319,9 +327,9 @@ fun AppDrawerScreen(
                             focusManager.clearFocus()
                             viewModel.showDialog(DrawerDialog.Settings)
                         },
-                        modifier = Modifier.padding(
-                            start = 16.dp,
-                            end = 16.dp,
+                        modifier = searchBarWidthModifier.padding(
+                            start = if (layoutSpec.isUnfoldedOrLarge) 24.dp else 16.dp,
+                            end = if (layoutSpec.isUnfoldedOrLarge) 24.dp else 16.dp,
                             top = 12.dp,
                             bottom = 8.dp,
                         ),
@@ -343,13 +351,19 @@ fun AppDrawerScreen(
                     } else {
                         state.drawerItems
                     }
-                    val showSuggestedHeader = !state.isSearching && state.suggestedApps.isNotEmpty()
+                    val columns = layoutSpec.gridColumns
+                    val iconSize = layoutSpec.iconSize
+                    val visibleSuggestions = remember(state.suggestedApps, columns) {
+                        state.suggestedApps.take(columns)
+                    }
+                    val showSuggestedHeader = !state.isSearching && visibleSuggestions.isNotEmpty()
                     val headerOffset = if (showSuggestedHeader) 1 else 0
-                    val columns = state.settings.columns
-                    val iconSize = if (columns >= 5) 50.dp else 56.dp
                     val iconShape = state.settings.iconShape
                     val notificationPackages = state.activeNotificationPackages
-                    val showFastScroller = !state.isSearching && state.letterIndexMap.size >= 2
+                    val showFastScroller =
+                        !state.isSearching &&
+                            (state.letterIndexMap.size >= 2) &&
+                            layoutSpec.showFastScrollerOnHeight
 
                     Box(
                         modifier = Modifier
@@ -370,20 +384,31 @@ fun AppDrawerScreen(
                                 )
                             }
                         } else {
+                            val gridContainerModifier = if (layoutSpec.gridMaxWidth.value.isFinite()) {
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .widthIn(max = layoutSpec.gridMaxWidth)
+                                    .fillMaxSize()
+                            } else {
+                                Modifier.fillMaxSize()
+                            }
                             LazyVerticalGrid(
                                 columns = GridCells.Fixed(columns),
                                 state = gridState,
-                                modifier = Modifier
-                                    .fillMaxSize()
+                                modifier = gridContainerModifier
                                     .navigationBarsPadding(),
                                 contentPadding = PaddingValues(
-                                    start = 10.dp,
-                                    end = if (showFastScroller) 28.dp else 10.dp,
+                                    start = layoutSpec.horizontalPadding,
+                                    end = if (showFastScroller) {
+                                        maxOf(layoutSpec.horizontalPadding, 28.dp)
+                                    } else {
+                                        layoutSpec.horizontalPadding
+                                    },
                                     top = 4.dp,
                                     bottom = 24.dp,
                                 ),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(layoutSpec.gridItemSpacing),
+                                verticalArrangement = Arrangement.spacedBy(layoutSpec.gridItemSpacing),
                             ) {
                                 if (showSuggestedHeader) {
                                     item(
@@ -393,10 +418,12 @@ fun AppDrawerScreen(
                                         Column(modifier = Modifier.fillMaxWidth()) {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(
+                                                    layoutSpec.gridItemSpacing,
+                                                ),
                                             ) {
                                                 for (i in 0 until columns) {
-                                                    val app = state.suggestedApps.getOrNull(i)
+                                                    val app = visibleSuggestions.getOrNull(i)
                                                     Box(modifier = Modifier.weight(1f)) {
                                                         if (app != null) {
                                                             AppGridTile(
@@ -515,6 +542,10 @@ fun AppDrawerScreen(
                 repository = viewModel.repository,
                 iconShape = state.settings.iconShape,
                 notificationPackages = state.activeNotificationPackages,
+                maxColumns = layoutSpec.folderMaxColumns,
+                maxGridHeight = layoutSpec.folderMaxGridHeight,
+                iconSize = layoutSpec.folderIconSize,
+                isUnfoldedOrLarge = layoutSpec.isUnfoldedOrLarge,
                 onDismiss = viewModel::closeFolder,
                 onAppClick = ::launchAndClose,
                 onAppLongClick = { app, folderId ->
@@ -564,6 +595,7 @@ fun AppDrawerScreen(
                 initialSelectedKeys = dialog.initialAppKeys,
                 repository = viewModel.repository,
                 iconShape = iconShape,
+                columns = layoutSpec.pickerColumns,
                 onDismiss = viewModel::dismissDialog,
                 onConfirm = { name, selectedKeys ->
                     viewModel.createFolder(name, selectedKeys)
@@ -600,6 +632,7 @@ fun AppDrawerScreen(
                     initialSelectedKeys = folder.appKeys.toSet(),
                     repository = viewModel.repository,
                     iconShape = iconShape,
+                    columns = layoutSpec.pickerColumns,
                     onDismiss = viewModel::dismissDialog,
                     onConfirm = { _, selectedKeys ->
                         viewModel.updateFolderApps(folder.id, selectedKeys)
@@ -712,6 +745,7 @@ fun AppDrawerScreen(
                 hiddenAppKeys = state.hiddenAppKeys,
                 repository = viewModel.repository,
                 iconShape = iconShape,
+                columns = layoutSpec.pickerColumns,
                 onDismiss = viewModel::dismissDialog,
                 onToggleAppHidden = viewModel::setAppHidden,
                 onUnhideAll = viewModel::unhideAllApps,
@@ -723,6 +757,8 @@ fun AppDrawerScreen(
                 settings = state.settings,
                 hiddenAppCount = state.hiddenAppCount,
                 hasNotificationAccess = state.hasNotificationAccess,
+                effectiveColumns = layoutSpec.gridColumns,
+                isUnfoldedOrLarge = layoutSpec.isUnfoldedOrLarge,
                 onDismiss = viewModel::dismissDialog,
                 onManageHiddenApps = {
                     viewModel.showDialog(DrawerDialog.HiddenApps)

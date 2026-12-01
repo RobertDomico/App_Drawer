@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -45,6 +48,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +72,11 @@ import com.example.appdrawer.model.IconShape
 import com.example.appdrawer.model.toComposeShape
 import java.text.Collator
 
+private val StringSetSaver: Saver<Set<String>, List<String>> = Saver(
+    save = { it.toList() },
+    restore = { it.toSet() },
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FolderAppPickerSheet(
@@ -78,6 +88,7 @@ fun FolderAppPickerSheet(
     initialSelectedKeys: Set<String>,
     repository: AppRepository,
     iconShape: IconShape,
+    columns: Int = 1,
     onDismiss: () -> Unit,
     onConfirm: (name: String, selectedKeys: List<String>) -> Unit,
 ) {
@@ -85,9 +96,11 @@ fun FolderAppPickerSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
-    var folderName by remember(initialName) { mutableStateOf(initialName) }
-    var filterQuery by remember { mutableStateOf("") }
-    var selectedKeys by remember(initialSelectedKeys) { mutableStateOf(initialSelectedKeys) }
+    var folderName by rememberSaveable(initialName) { mutableStateOf(initialName) }
+    var filterQuery by rememberSaveable { mutableStateOf("") }
+    var selectedKeys by rememberSaveable(initialSelectedKeys, stateSaver = StringSetSaver) {
+        mutableStateOf(initialSelectedKeys)
+    }
 
     val displayedApps = remember(allApps, filterQuery, initialSelectedKeys) {
         val filtered = if (filterQuery.isBlank()) {
@@ -201,13 +214,19 @@ fun FolderAppPickerSheet(
                     )
                 }
             } else {
-                LazyColumn(
+                val gridColumns = columns.coerceAtLeast(1)
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(gridColumns),
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentPadding = PaddingValues(bottom = 16.dp),
+                    contentPadding = PaddingValues(
+                        horizontal = if (gridColumns > 1) 12.dp else 0.dp,
+                        vertical = 4.dp,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(if (gridColumns > 1) 8.dp else 0.dp),
                 ) {
-                    items(
+                    gridItems(
                         items = displayedApps,
                         key = { it.key },
                     ) { app ->
@@ -215,14 +234,22 @@ fun FolderAppPickerSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    selectedKeys = if (isChecked) {
-                                        selectedKeys - app.key
-                                    } else {
-                                        selectedKeys + app.key
-                                    }
-                                }
-                                .padding(horizontal = 20.dp, vertical = 8.dp),
+                                .clip(RoundedCornerShape(12.dp))
+                                .toggleable(
+                                    value = isChecked,
+                                    role = Role.Checkbox,
+                                    onValueChange = { checked ->
+                                        selectedKeys = if (checked) {
+                                            selectedKeys + app.key
+                                        } else {
+                                            selectedKeys - app.key
+                                        }
+                                    },
+                                )
+                                .padding(
+                                    horizontal = if (gridColumns > 1) 10.dp else 20.dp,
+                                    vertical = 8.dp,
+                                ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AppIconImage(
@@ -241,13 +268,7 @@ fun FolderAppPickerSheet(
                             )
                             Checkbox(
                                 checked = isChecked,
-                                onCheckedChange = { checked ->
-                                    selectedKeys = if (checked) {
-                                        selectedKeys + app.key
-                                    } else {
-                                        selectedKeys - app.key
-                                    }
-                                },
+                                onCheckedChange = null,
                             )
                         }
                     }
@@ -264,6 +285,7 @@ fun HiddenAppsSheet(
     hiddenAppKeys: Set<String>,
     repository: AppRepository,
     iconShape: IconShape,
+    columns: Int = 1,
     onDismiss: () -> Unit,
     onToggleAppHidden: (appKey: String, hidden: Boolean) -> Unit,
     onUnhideAll: () -> Unit,
@@ -272,8 +294,8 @@ fun HiddenAppsSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
-    var filterQuery by remember { mutableStateOf("") }
-    val initialHidden = remember { hiddenAppKeys }
+    var filterQuery by rememberSaveable { mutableStateOf("") }
+    val initialHidden = rememberSaveable(saver = StringSetSaver) { hiddenAppKeys }
 
     val displayedApps = remember(allApps, filterQuery, initialHidden) {
         val filtered = if (filterQuery.isBlank()) {
@@ -359,13 +381,19 @@ fun HiddenAppsSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            LazyColumn(
+            val gridColumns = columns.coerceAtLeast(1)
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(gridColumns),
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(bottom = 16.dp),
+                contentPadding = PaddingValues(
+                    horizontal = if (gridColumns > 1) 12.dp else 0.dp,
+                    vertical = 4.dp,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(if (gridColumns > 1) 8.dp else 0.dp),
             ) {
-                items(
+                gridItems(
                     items = displayedApps,
                     key = { it.key },
                 ) { app ->
@@ -373,8 +401,16 @@ fun HiddenAppsSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onToggleAppHidden(app.key, !isHidden) }
-                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                            .clip(RoundedCornerShape(12.dp))
+                            .toggleable(
+                                value = isHidden,
+                                role = Role.Switch,
+                                onValueChange = { checked -> onToggleAppHidden(app.key, checked) },
+                            )
+                            .padding(
+                                horizontal = if (gridColumns > 1) 10.dp else 20.dp,
+                                vertical = 8.dp,
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AppIconImage(
@@ -399,9 +435,10 @@ fun HiddenAppsSheet(
                                 )
                             }
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Switch(
                             checked = isHidden,
-                            onCheckedChange = { checked -> onToggleAppHidden(app.key, checked) },
+                            onCheckedChange = null,
                         )
                     }
                 }
@@ -682,7 +719,7 @@ fun RenameFolderDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    var name by remember(currentName) { mutableStateOf(currentName) }
+    var name by rememberSaveable(currentName) { mutableStateOf(currentName) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Rename folder") },
@@ -718,6 +755,8 @@ fun DrawerSettingsSheet(
     settings: DrawerSettings,
     hiddenAppCount: Int,
     hasNotificationAccess: Boolean,
+    effectiveColumns: Int = settings.columns,
+    isUnfoldedOrLarge: Boolean = false,
     onDismiss: () -> Unit,
     onManageHiddenApps: () -> Unit,
     onOpenNotificationAccessSettings: () -> Unit,
@@ -808,6 +847,16 @@ fun DrawerSettingsSheet(
                     label = { Text("5 columns (Pixel default)") },
                 )
             }
+            Text(
+                text = if (isUnfoldedOrLarge) {
+                    "Adapting to $effectiveColumns columns on this unfolded screen"
+                } else {
+                    "Expands to ${settings.columns + 2}–${settings.columns + 3} columns when unfolded"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
 

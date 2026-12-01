@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Unfolded / foldable adaptive layout (`AdaptiveLayout.kt`) that automatically expands the app grid and suggested apps row to 6–8 columns on unfolded foldables, tablets, and landscape windows, centers the search bar and grid with balanced margins, scales open folders up to 5 columns, switches folder picker and hidden-app sheets to 2-column grids, and preserves dialog/rename state across fold/unfold configuration changes.
 - Material You **Themed icons** (monochrome) toggle in Settings, rendering native `AdaptiveIconDrawable.monochrome` icons with your dynamic theme colors and generating a contrast-aware monochrome fallback for apps without a monochrome layer.
 - One-tap alphabetical (**A–Z**) sort button in the open folder header (next to the add and delete icons) to sort apps inside a folder alphabetically.
 - Pixel-style notification dots on app icons (main grid, suggested row, search results, and inside folders) and folder icons via an opt-in `NotificationListenerService`, with a Notification dots toggle and direct Notification access link in Settings.

@@ -20,7 +20,7 @@ A Pixel Launcher–inspired Android app drawer built with **Jetpack Compose** an
 - **A–Z Fast Scroller** — Touch-and-drag side index bar for jumping straight to any letter in the drawer.
 - **Notification Dots** — Displays Pixel-style Material You notification dots on apps and folders with active badge-eligible notifications (opt-in via Android's Notification access permission; toggleable in Settings).
 - **Hide Specific Apps** — Hide unwanted apps from the drawer and manage or unhide them anytime from Settings.
-- **Configurable Grid & Automatic Backup** — Choose 4 or 5 columns; folders, hidden apps, and preferences are stored locally and included in Android Auto Backup / device-to-device transfer rules.
+- **Configurable Grid, Foldable Adaptive Layout & Automatic Backup** — Choose 4 or 5 base columns on folded phones, automatically expanding to 6–8 columns on unfolded foldables, tablets, and landscape displays (with centered search bar, wider 5-column open folders, 2-column app picker sheets, and full state preservation across fold/unfold changes). Folders, hidden apps, and preferences are stored locally and included in Android Auto Backup / device-to-device transfer rules.
 - **Privacy-First Permissions** — No `INTERNET` permission and no `QUERY_ALL_PACKAGES`; uses only a scoped `<queries>` declaration for launcher activities and an optional local-only `NotificationListenerService` for notification dots.
 
 ---
@@ -95,6 +95,7 @@ app/src/main/java/com/example/appdrawer/
 │   ├── DrawerModels.kt              # Immutable UI & storage models (AppEntry, AppFolder, DrawerSettings)
 │   └── IconShape.kt                 # Pixel icon shape geometry & Compose/Android Path builders
 └── ui/
+    ├── AdaptiveLayout.kt            # Foldable/tablet window-size layout spec (columns, spacing, sizing)
     ├── AppDrawerScreen.kt           # Main drawer screen, pull-to-close gesture, grid & sheets
     ├── DrawerViewModel.kt           # StateFlow UI state, search, sorting, folder & settings actions
     ├── components/

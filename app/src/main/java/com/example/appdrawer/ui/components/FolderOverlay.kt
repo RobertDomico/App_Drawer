@@ -45,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +58,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.appdrawer.R
 import com.example.appdrawer.data.AppRepository
@@ -70,6 +72,10 @@ fun FolderOverlay(
     repository: AppRepository,
     iconShape: IconShape,
     notificationPackages: Set<String>,
+    maxColumns: Int = 4,
+    maxGridHeight: Dp = 420.dp,
+    iconSize: Dp = 50.dp,
+    isUnfoldedOrLarge: Boolean = false,
     onDismiss: () -> Unit,
     onAppClick: (AppEntry) -> Unit,
     onAppLongClick: (AppEntry, folderId: String) -> Unit,
@@ -106,7 +112,7 @@ fun FolderOverlay(
             contentAlignment = Alignment.Center,
         ) {
             val active = displayedFolder ?: return@Box
-            var isEditingName by remember(active.folder.id) { mutableStateOf(false) }
+            var isEditingName by rememberSaveable(active.folder.id) { mutableStateOf(false) }
             val nameState = rememberTextFieldState(initialText = active.folder.name)
             val focusRequester = remember { FocusRequester() }
 
@@ -122,12 +128,13 @@ fun FolderOverlay(
                 }
             }
 
-            val gridColumns = folderGridColumns(active.apps.size)
+            val gridColumns = folderGridColumns(active.apps.size, maxColumns)
             val cardMaxWidth = when {
                 active.apps.isEmpty() -> 300.dp
-                gridColumns <= 2 -> 280.dp
-                gridColumns == 3 -> 316.dp
-                else -> 388.dp
+                gridColumns <= 2 -> if (isUnfoldedOrLarge) 300.dp else 280.dp
+                gridColumns == 3 -> if (isUnfoldedOrLarge) 348.dp else 316.dp
+                gridColumns == 4 -> if (isUnfoldedOrLarge) 440.dp else 388.dp
+                else -> 520.dp
             }
 
             AnimatedVisibility(
@@ -287,23 +294,25 @@ fun FolderOverlay(
                                 },
                             )
 
+                            val singleColWidth = if (isUnfoldedOrLarge) 108.dp else 96.dp
+                            val twoColWidth = if (isUnfoldedOrLarge) 216.dp else 192.dp
                             val gridBoxModifier = when (gridColumns) {
                                 1 -> Modifier
                                     .padding(horizontal = 12.dp)
-                                    .widthIn(max = 96.dp)
+                                    .widthIn(max = singleColWidth)
                                     .fillMaxWidth()
-                                    .heightIn(max = 420.dp)
+                                    .heightIn(max = maxGridHeight)
 
                                 2 -> Modifier
                                     .padding(horizontal = 12.dp)
-                                    .widthIn(max = 192.dp)
+                                    .widthIn(max = twoColWidth)
                                     .fillMaxWidth()
-                                    .heightIn(max = 420.dp)
+                                    .heightIn(max = maxGridHeight)
 
                                 else -> Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp)
-                                    .heightIn(max = 420.dp)
+                                    .heightIn(max = maxGridHeight)
                             }
 
                             Box(modifier = gridBoxModifier) {
@@ -314,8 +323,12 @@ fun FolderOverlay(
                                         .fillMaxWidth()
                                         .gridDragDropGesture(dragDropState),
                                     contentPadding = PaddingValues(vertical = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(
+                                        if (isUnfoldedOrLarge) 4.dp else 2.dp,
+                                    ),
+                                    verticalArrangement = Arrangement.spacedBy(
+                                        if (isUnfoldedOrLarge) 4.dp else 2.dp,
+                                    ),
                                 ) {
                                     items(
                                         items = active.apps,
@@ -325,7 +338,7 @@ fun FolderOverlay(
                                         AppGridTile(
                                             app = app,
                                             repository = repository,
-                                            iconSize = 50.dp,
+                                            iconSize = iconSize,
                                             iconShape = iconShape,
                                             hasNotification = app.packageName in notificationPackages,
                                             badgeBorderColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -350,7 +363,7 @@ fun FolderOverlay(
                                         AppGridTile(
                                             app = draggedApp,
                                             repository = repository,
-                                            iconSize = 50.dp,
+                                            iconSize = iconSize,
                                             iconShape = iconShape,
                                             hasNotification = draggedApp.packageName in notificationPackages,
                                             badgeBorderColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -368,9 +381,10 @@ fun FolderOverlay(
     }
 }
 
-private fun folderGridColumns(itemCount: Int): Int = when {
+private fun folderGridColumns(itemCount: Int, maxColumns: Int = 4): Int = when {
     itemCount <= 1 -> 1
     itemCount <= 4 -> 2
     itemCount <= 9 -> 3
-    else -> 4
+    itemCount <= 16 -> minOf(4, maxColumns)
+    else -> maxColumns
 }
