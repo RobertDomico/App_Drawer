@@ -3,6 +3,7 @@ package com.example.appdrawer.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -42,12 +44,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -717,7 +723,15 @@ fun DrawerSettingsSheet(
     onOpenNotificationAccessSettings: () -> Unit,
     onUpdateSettings: ((DrawerSettings) -> DrawerSettings) -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -825,6 +839,15 @@ fun DrawerSettingsSheet(
             Spacer(modifier = Modifier.height(14.dp))
             HorizontalDivider()
             Spacer(modifier = Modifier.height(6.dp))
+
+            SettingsSwitchRow(
+                title = "Themed icons",
+                subtitle = "Use monochrome Material You icons matching your theme",
+                checked = settings.themedIcons,
+                onCheckedChange = { checked ->
+                    onUpdateSettings { it.copy(themedIcons = checked) }
+                },
+            )
 
             SettingsSwitchRow(
                 title = "Hide foldered apps from main list",
@@ -976,10 +999,19 @@ private fun SettingsSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val currentChecked by rememberUpdatedState(checked)
+    val currentOnCheckedChange by rememberUpdatedState(onCheckedChange)
+    val swipeThresholdPx = with(LocalDensity.current) { 8.dp.toPx() }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
+            .clip(RoundedCornerShape(12.dp))
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -995,9 +1027,47 @@ private fun SettingsSwitchRow(
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-        )
+        Box(
+            modifier = Modifier
+                .pointerInput(Unit) {
+                    var totalDragX = 0f
+                    var toggledInGesture = false
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            totalDragX = 0f
+                            toggledInGesture = false
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            totalDragX += dragAmount
+                            if (!toggledInGesture) {
+                                if ((totalDragX >= swipeThresholdPx) && !currentChecked) {
+                                    toggledInGesture = true
+                                    currentOnCheckedChange(true)
+                                } else if ((totalDragX <= -swipeThresholdPx) && currentChecked) {
+                                    toggledInGesture = true
+                                    currentOnCheckedChange(false)
+                                }
+                            }
+                        },
+                        onDragEnd = {
+                            if (!toggledInGesture) {
+                                if ((totalDragX > 0f) && !currentChecked) {
+                                    currentOnCheckedChange(true)
+                                } else if ((totalDragX < 0f) && currentChecked) {
+                                    currentOnCheckedChange(false)
+                                }
+                            }
+                        },
+                    )
+                }
+                .padding(vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+            )
+        }
     }
 }

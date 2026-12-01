@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.PorterDuffXfermode
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
@@ -22,10 +23,12 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.get
 import com.example.appdrawer.model.AppEntry
 import com.example.appdrawer.model.IconShape
+import com.example.appdrawer.model.ThemedIconPalette
 import com.example.appdrawer.model.createAndroidPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.Collator
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 class AppRepository(private val context: Context) {
@@ -81,13 +84,31 @@ class AppRepository(private val context: Context) {
         apps
     }
 
-    private fun cacheKey(appKey: String, iconShape: IconShape): String = "${iconShape.name}:$appKey"
+    private fun cacheKey(
+        appKey: String,
+        iconShape: IconShape,
+        themedPalette: ThemedIconPalette?,
+    ): String {
+        return if (themedPalette != null) {
+            "${iconShape.name}:T:${themedPalette.backgroundColor}:${themedPalette.foregroundColor}:$appKey"
+        } else {
+            "${iconShape.name}:$appKey"
+        }
+    }
 
-    fun getCachedIcon(appKey: String, iconShape: IconShape): ImageBitmap? =
-        iconCache[cacheKey(appKey, iconShape)]
+    fun getCachedIcon(
+        appKey: String,
+        iconShape: IconShape,
+        themedPalette: ThemedIconPalette? = null,
+    ): ImageBitmap? = iconCache[cacheKey(appKey, iconShape, themedPalette)]
 
-    suspend fun loadIcon(app: AppEntry, iconShape: IconShape, sizePx: Int): ImageBitmap? {
-        val key = cacheKey(app.key, iconShape)
+    suspend fun loadIcon(
+        app: AppEntry,
+        iconShape: IconShape,
+        sizePx: Int,
+        themedPalette: ThemedIconPalette? = null,
+    ): ImageBitmap? {
+        val key = cacheKey(app.key, iconShape, themedPalette)
         iconCache[key]?.let { return it }
         return withContext(Dispatchers.IO) {
             iconCache[key]?.let { return@withContext it }
@@ -101,6 +122,7 @@ class AppRepository(private val context: Context) {
                 drawable = drawable.mutate(),
                 iconShape = iconShape,
                 sizePx = sizePx.coerceIn(96, 192),
+                themedPalette = themedPalette,
             )
             iconCache.put(key, bitmap)
             bitmap
@@ -151,11 +173,14 @@ class AppRepository(private val context: Context) {
     /**
      * Forces every icon (both AdaptiveIconDrawable and legacy non-adaptive Drawables)
      * into the uniform Pixel icon shape with anti-aliased edges, matching Pixel Launcher.
+     * When [themedPalette] is non-null, renders the native Material You monochrome layer
+     * if provided or generates a contrast-aware monochrome fallback matching Pixel's themed icons.
      */
     private fun renderShapedIconBitmap(
         drawable: Drawable,
         iconShape: IconShape,
         sizePx: Int,
+        themedPalette: ThemedIconPalette?,
     ): ImageBitmap {
         val output = createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
@@ -174,6 +199,21 @@ class AppRepository(private val context: Context) {
         }
         val saveCount = canvas.saveLayer(0f, 0f, sizePx.toFloat(), sizePx.toFloat(), srcInPaint)
 
+        if (themedPalette != null) {
+            drawThemedIconContent(canvas, drawable, sizePx, themedPalette)
+        } else {
+            drawStandardIconContent(canvas, drawable, sizePx)
+        }
+
+        canvas.restoreToCount(saveCount)
+        return output.asImageBitmap()
+    }
+
+    private fun drawStandardIconContent(
+        canvas: Canvas,
+        drawable: Drawable,
+        sizePx: Int,
+    ) {
         if (drawable is AdaptiveIconDrawable) {
             // Draw white fallback backing in case an adaptive icon omits or has transparent background
             canvas.drawColor(Color.WHITE)
@@ -190,9 +230,140 @@ class AppRepository(private val context: Context) {
         } else {
             drawWrappedLegacyIcon(canvas, drawable, sizePx)
         }
+    }
 
-        canvas.restoreToCount(saveCount)
-        return output.asImageBitmap()
+    private fun drawThemedIconContent(
+        canvas: Canvas,
+        drawable: Drawable,
+        sizePx: Int,
+        palette: ThemedIconPalette,
+    ) {
+        val monochrome = (drawable as? AdaptiveIconDrawable)?.monochrome
+        if (monochrome != null) {
+            canvas.drawColor(palette.backgroundColor)
+            val extra = (sizePx * AdaptiveIconDrawable.getExtraInsetFraction()).roundToInt()
+            val tinted = monochrome.mutate()
+            tinted.colorFilter = PorterDuffColorFilter(palette.foregroundColor, PorterDuff.Mode.SRC_IN)
+            tinted.setBounds(-extra, -extra, sizePx + extra, sizePx + extra)
+            tinted.draw(canvas)
+            return
+        }
+
+        // Auto-themed monochrome fallback for apps without a native monochrome layer
+        val source = createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val sourceCanvas = Canvas(source)
+        drawStandardIconContent(sourceCanvas, drawable, sizePx)
+
+        val pixels = IntArray(sizePx * sizePx)
+        source.getPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
+
+        // Sample the outer ring inside the icon mask to detect the icon's background luminance/color
+        val margin = (sizePx * 0.08f).roundToInt().coerceAtLeast(1)
+        val ringEnd = (sizePx - 1 - margin).coerceAtLeast(margin)
+        var edgeR = 0L
+        var edgeG = 0L
+        var edgeB = 0L
+        var edgeCount = 0
+
+        fun sampleEdge(x: Int, y: Int) {
+            val px = pixels[(y * sizePx) + x]
+            if (Color.alpha(px) > 128) {
+                edgeR += Color.red(px)
+                edgeG += Color.green(px)
+                edgeB += Color.blue(px)
+                edgeCount++
+            }
+        }
+
+        val ringStep = (sizePx / 24).coerceAtLeast(1)
+        var i = margin
+        while (i <= ringEnd) {
+            sampleEdge(i, margin)
+            sampleEdge(i, ringEnd)
+            sampleEdge(margin, i)
+            sampleEdge(ringEnd, i)
+            i += ringStep
+        }
+
+        val avgEdgeR = if (edgeCount > 0) (edgeR / edgeCount).toFloat() else 255f
+        val avgEdgeG = if (edgeCount > 0) (edgeG / edgeCount).toFloat() else 255f
+        val avgEdgeB = if (edgeCount > 0) (edgeB / edgeCount).toFloat() else 255f
+        val edgeLum = (0.299f * avgEdgeR + 0.587f * avgEdgeG + 0.114f * avgEdgeB) / 255f
+
+        val center = sizePx / 2f
+        val maxRadiusSq = (sizePx * 0.48f) * (sizePx * 0.48f)
+        var minLum = 1f
+        var maxLum = 0f
+        var maxColorDist = 0f
+
+        for (y in 0 until sizePx) {
+            val dy = y - center
+            val rowOffset = y * sizePx
+            for (x in 0 until sizePx) {
+                val dx = x - center
+                if (dx * dx + dy * dy > maxRadiusSq) continue
+                val px = pixels[rowOffset + x]
+                val r = Color.red(px)
+                val g = Color.green(px)
+                val b = Color.blue(px)
+                val lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
+                if (lum < minLum) minLum = lum
+                if (lum > maxLum) maxLum = lum
+                val colorDist = maxOf(
+                    abs(r - avgEdgeR),
+                    abs(g - avgEdgeG),
+                    abs(b - avgEdgeB),
+                ) / 255f
+                if (colorDist > maxColorDist) maxColorDist = colorDist
+            }
+        }
+
+        val upSpan = (maxLum - edgeLum).coerceAtLeast(0f)
+        val downSpan = (edgeLum - minLum).coerceAtLeast(0f)
+        val useLuminance = maxOf(upSpan, downSpan) >= 0.18f
+        val brightIsForeground = upSpan >= downSpan
+        val lumSpan = (if (brightIsForeground) upSpan else downSpan).coerceAtLeast(0.18f)
+        val safeColorSpan = maxColorDist.coerceAtLeast(0.18f)
+
+        val bgR = Color.red(palette.backgroundColor)
+        val bgG = Color.green(palette.backgroundColor)
+        val bgB = Color.blue(palette.backgroundColor)
+        val fgR = Color.red(palette.foregroundColor)
+        val fgG = Color.green(palette.foregroundColor)
+        val fgB = Color.blue(palette.foregroundColor)
+
+        for (idx in pixels.indices) {
+            val px = pixels[idx]
+            val r = Color.red(px)
+            val g = Color.green(px)
+            val b = Color.blue(px)
+            val lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
+            val colorDist = maxOf(
+                abs(r - avgEdgeR),
+                abs(g - avgEdgeG),
+                abs(b - avgEdgeB),
+            ) / 255f
+
+            val rawT = if (useLuminance) {
+                val lumT = if (brightIsForeground) {
+                    (lum - edgeLum) / lumSpan
+                } else {
+                    (edgeLum - lum) / lumSpan
+                }
+                maxOf(lumT, (colorDist / safeColorSpan) * 0.85f)
+            } else {
+                colorDist / safeColorSpan
+            }
+
+            val t = ((rawT - 0.08f) / 0.78f).coerceIn(0f, 1f)
+            val outR = (bgR + (fgR - bgR) * t).roundToInt().coerceIn(0, 255)
+            val outG = (bgG + (fgG - bgG) * t).roundToInt().coerceIn(0, 255)
+            val outB = (bgB + (fgB - bgB) * t).roundToInt().coerceIn(0, 255)
+            pixels[idx] = Color.rgb(outR, outG, outB)
+        }
+
+        source.setPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
+        canvas.drawBitmap(source, 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
     }
 
     /**

@@ -3,11 +3,18 @@ package com.example.appdrawer.model
 import android.graphics.Path as AndroidPath
 import android.graphics.RectF
 import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+
+@Immutable
+data class ThemedIconPalette(
+    val backgroundColor: Int,
+    val foregroundColor: Int,
+)
 
 enum class IconShape(val displayName: String) {
     CIRCLE("Circle (Pixel default)"),

@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +49,10 @@ import com.example.appdrawer.data.AppRepository
 import com.example.appdrawer.model.AppEntry
 import com.example.appdrawer.model.DrawerItem
 import com.example.appdrawer.model.IconShape
+import com.example.appdrawer.model.ThemedIconPalette
 import com.example.appdrawer.model.toComposeShape
+
+val LocalThemedIconPalette = compositionLocalOf<ThemedIconPalette?> { null }
 
 @Composable
 fun AppIconImage(
@@ -57,16 +61,17 @@ fun AppIconImage(
     size: Dp,
     modifier: Modifier = Modifier,
     iconShape: IconShape = IconShape.CIRCLE,
+    themedPalette: ThemedIconPalette? = LocalThemedIconPalette.current,
 ) {
     val density = LocalDensity.current
     val sizePx = with(density) { size.roundToPx().coerceAtLeast(96) }
-    var bitmap by remember(app.key, iconShape) {
-        mutableStateOf(repository.getCachedIcon(app.key, iconShape))
+    var bitmap by remember(app.key, iconShape, themedPalette) {
+        mutableStateOf(repository.getCachedIcon(app.key, iconShape, themedPalette))
     }
 
-    LaunchedEffect(app.key, iconShape, sizePx) {
+    LaunchedEffect(app.key, iconShape, themedPalette, sizePx) {
         if (bitmap == null) {
-            bitmap = repository.loadIcon(app, iconShape, sizePx)
+            bitmap = repository.loadIcon(app, iconShape, sizePx, themedPalette)
         }
     }
 

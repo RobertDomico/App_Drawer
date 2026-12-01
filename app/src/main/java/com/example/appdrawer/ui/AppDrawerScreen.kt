@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -58,6 +60,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.appdrawer.model.AppEntry
 import com.example.appdrawer.model.DrawerItem
+import com.example.appdrawer.model.ThemedIconPalette
 import com.example.appdrawer.ui.components.AlphabetFastScroller
 import com.example.appdrawer.ui.components.AppGridTile
 import com.example.appdrawer.ui.components.AppOptionsSheet
@@ -67,6 +70,7 @@ import com.example.appdrawer.ui.components.FolderGridTile
 import com.example.appdrawer.ui.components.FolderOptionsSheet
 import com.example.appdrawer.ui.components.FolderOverlay
 import com.example.appdrawer.ui.components.HiddenAppsSheet
+import com.example.appdrawer.ui.components.LocalThemedIconPalette
 import com.example.appdrawer.ui.components.PickFolderSheet
 import com.example.appdrawer.ui.components.PixelSearchBar
 import com.example.appdrawer.ui.components.RenameFolderDialog
@@ -255,7 +259,16 @@ fun AppDrawerScreen(
 
     val pullProgress = (pullDownOffsetPx / dismissSlideTargetPx).coerceIn(0f, 1f)
     val topCornerRadius = (pullProgress * 36f).coerceAtMost(28f).dp
+    val themedPalette = if (state.settings.themedIcons) {
+        ThemedIconPalette(
+            backgroundColor = MaterialTheme.colorScheme.primaryContainer.toArgb(),
+            foregroundColor = MaterialTheme.colorScheme.onPrimaryContainer.toArgb(),
+        )
+    } else {
+        null
+    }
 
+    CompositionLocalProvider(LocalThemedIconPalette provides themedPalette) {
     Surface(
         modifier = modifier
             .fillMaxSize()
@@ -720,5 +733,6 @@ fun AppDrawerScreen(
         }
 
         null -> Unit
+    }
     }
 }
