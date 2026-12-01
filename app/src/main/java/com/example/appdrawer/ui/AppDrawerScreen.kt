@@ -32,7 +32,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -43,7 +42,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -62,7 +60,6 @@ import com.example.appdrawer.model.DrawerItem
 import com.example.appdrawer.ui.components.AlphabetFastScroller
 import com.example.appdrawer.ui.components.AppGridTile
 import com.example.appdrawer.ui.components.AppOptionsSheet
-import com.example.appdrawer.ui.components.DragOverlayItem
 import com.example.appdrawer.ui.components.DrawerSettingsSheet
 import com.example.appdrawer.ui.components.FolderAppPickerSheet
 import com.example.appdrawer.ui.components.FolderGridTile
@@ -72,8 +69,6 @@ import com.example.appdrawer.ui.components.HiddenAppsSheet
 import com.example.appdrawer.ui.components.PickFolderSheet
 import com.example.appdrawer.ui.components.PixelSearchBar
 import com.example.appdrawer.ui.components.RenameFolderDialog
-import com.example.appdrawer.ui.components.gridDragDropGesture
-import com.example.appdrawer.ui.components.rememberGridDragDropState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -102,16 +97,14 @@ fun AppDrawerScreen(
     var pullDownOffsetPx by remember { mutableFloatStateOf(0f) }
     var isDismissing by remember { mutableStateOf(false) }
     var scrolledGridDuringGesture by remember { mutableStateOf(false) }
-    var isFolderDragging by remember { mutableStateOf(false) }
     var settleJob by remember { mutableStateOf<Job?>(null) }
 
     val currentOnDismissDrawer by rememberUpdatedState(onDismissDrawer)
 
     fun canPullDownToClose(): Boolean {
-        val atTop = gridState.firstVisibleItemIndex == 0 &&
-            gridState.firstVisibleItemScrollOffset == 0
+        val atTop = (gridState.firstVisibleItemIndex == 0) &&
+            (gridState.firstVisibleItemScrollOffset == 0)
         return !isDismissing &&
-            !isFolderDragging &&
             state.openFolderId == null &&
             state.activeDialog == null &&
             atTop
@@ -333,44 +326,6 @@ fun AppDrawerScreen(
                     val iconShape = state.settings.iconShape
                     val showFastScroller = !state.isSearching && state.letterIndexMap.size >= 2
 
-                    val topFolderCount = state.topFolderCount
-                    val dragDropState = rememberGridDragDropState(
-                        lazyGridState = gridState,
-                        headerItemCount = headerOffset,
-                        itemCount = displayedItems.size,
-                        canDrag = { idx ->
-                            !state.isSearching && topFolderCount > 1 && idx in 0 until topFolderCount
-                        },
-                        canDrop = { idx ->
-                            !state.isSearching && idx in 0 until topFolderCount
-                        },
-                        onMove = { from, to ->
-                            if (!state.isSearching) {
-                                viewModel.reorderTopFolders(from, to)
-                            }
-                        },
-                        onLongPressWithoutDrag = { dataIndex ->
-                            focusManager.clearFocus()
-                            when (val item = displayedItems.getOrNull(dataIndex)) {
-                                is DrawerItem.App -> viewModel.showDialog(
-                                    DrawerDialog.AppOptions(
-                                        app = item.entry,
-                                        containingFolderId = null,
-                                    ),
-                                )
-
-                                is DrawerItem.Folder -> viewModel.showDialog(
-                                    DrawerDialog.FolderOptions(item.folder),
-                                )
-
-                                null -> Unit
-                            }
-                        },
-                    )
-                    SideEffect {
-                        isFolderDragging = dragDropState.isDragging
-                    }
-
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -395,11 +350,7 @@ fun AppDrawerScreen(
                                 state = gridState,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .navigationBarsPadding()
-                                    .gridDragDropGesture(
-                                        dragDropState = dragDropState,
-                                        enabled = !state.isSearching,
-                                    ),
+                                    .navigationBarsPadding(),
                                 contentPadding = PaddingValues(
                                     start = 10.dp,
                                     end = if (showFastScroller) 28.dp else 10.dp,
@@ -463,10 +414,7 @@ fun AppDrawerScreen(
                                     items = displayedItems,
                                     key = { it.itemKey },
                                 ) { item ->
-                                    val isBeingDragged = dragDropState.draggingKey == item.itemKey
-                                    val tileModifier = Modifier
-                                        .animateItem()
-                                        .alpha(if (isBeingDragged) 0f else 1f)
+                                    val tileModifier = Modifier.animateItem()
 
                                     when (item) {
                                         is DrawerItem.App -> {
@@ -479,17 +427,15 @@ fun AppDrawerScreen(
                                                     focusManager.clearFocus()
                                                     viewModel.launchApp(item.entry)
                                                 },
-                                                onLongClick = if (state.isSearching) {
-                                                    {
-                                                        focusManager.clearFocus()
-                                                        viewModel.showDialog(
-                                                            DrawerDialog.AppOptions(
-                                                                app = item.entry,
-                                                                containingFolderId = null,
-                                                            ),
-                                                        )
-                                                    }
-                                                } else null,
+                                                onLongClick = {
+                                                    focusManager.clearFocus()
+                                                    viewModel.showDialog(
+                                                        DrawerDialog.AppOptions(
+                                                            app = item.entry,
+                                                            containingFolderId = null,
+                                                        ),
+                                                    )
+                                                },
                                                 modifier = tileModifier,
                                             )
                                         }
@@ -504,50 +450,21 @@ fun AppDrawerScreen(
                                                     focusManager.clearFocus()
                                                     viewModel.openFolder(item.folder.id)
                                                 },
-                                                onLongClick = if (state.isSearching) {
-                                                    {
-                                                        focusManager.clearFocus()
-                                                        viewModel.showDialog(
-                                                            DrawerDialog.FolderOptions(item.folder),
-                                                        )
-                                                    }
-                                                } else null,
+                                                onLongClick = {
+                                                    focusManager.clearFocus()
+                                                    viewModel.showDialog(
+                                                        DrawerDialog.FolderOptions(item.folder),
+                                                    )
+                                                },
                                                 modifier = tileModifier,
                                             )
                                         }
                                     }
                                 }
                             }
-
-                            val draggedItem = displayedItems.firstOrNull {
-                                it.itemKey == dragDropState.draggingKey
-                            }
-                            if (draggedItem != null) {
-                                DragOverlayItem(dragDropState = dragDropState) {
-                                    when (draggedItem) {
-                                        is DrawerItem.App -> AppGridTile(
-                                            app = draggedItem.entry,
-                                            repository = viewModel.repository,
-                                            iconSize = iconSize,
-                                            iconShape = iconShape,
-                                            onClick = null,
-                                            onLongClick = null,
-                                        )
-
-                                        is DrawerItem.Folder -> FolderGridTile(
-                                            folderItem = draggedItem,
-                                            repository = viewModel.repository,
-                                            iconSize = iconSize,
-                                            iconShape = iconShape,
-                                            onClick = null,
-                                            onLongClick = null,
-                                        )
-                                    }
-                                }
-                            }
                         }
 
-                        if (showFastScroller && !dragDropState.isDragging) {
+                        if (showFastScroller) {
                             AlphabetFastScroller(
                                 letterIndexMap = state.letterIndexMap,
                                 onLetterSelected = { _, itemIndex ->

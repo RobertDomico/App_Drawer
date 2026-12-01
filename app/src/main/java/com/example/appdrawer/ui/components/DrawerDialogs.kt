@@ -59,6 +59,7 @@ import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.FolderPlacement
 import com.example.appdrawer.model.IconShape
 import com.example.appdrawer.model.toComposeShape
+import java.text.Collator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -537,7 +538,15 @@ fun PickFolderSheet(
             )
 
             val candidateFolders = remember(folders, currentFolderId) {
-                folders.filterNot { it.id == currentFolderId }
+                val collator = Collator.getInstance().apply {
+                    strength = Collator.PRIMARY
+                }
+                folders
+                    .filterNot { it.id == currentFolderId }
+                    .sortedWith { a, b ->
+                        val cmp = collator.compare(a.name, b.name)
+                        if (cmp != 0) cmp else a.id.compareTo(b.id)
+                    }
             }
 
             LazyColumn(

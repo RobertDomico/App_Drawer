@@ -10,12 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Pixel Launcher–style swipe-down-at-top-to-close gesture with translucent window reveal, rounded top corners, and spring-back cancellation.
 - Uniform Pixel icon shape enforcement across adaptive and legacy icons (`Circle`, `Square`, `Squircle`, `4-sided cookie`, `7-sided cookie`, and `Arch`) configurable in Settings.
-- Drag-and-drop reordering inside open folders and for top-pinned folders while keeping the main app grid strictly alphabetical.
+- Drag-and-drop app reordering inside open folders while keeping apps and folders on the main page strictly alphabetical.
 - Hide/unhide specific apps from the drawer with a dedicated Hidden Apps management sheet in Settings.
 - GitHub repository documentation (`README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, `LICENSE`, and issue/PR templates).
 
 ### Changed
 - Enforced single-folder membership so each app can belong to at most one folder, hiding apps already in other folders from the folder app picker and automatically deduplicating saved folders on startup.
+- Sorted folders on the main page (and in the folder picker sheet) strictly alphabetically, whether pinned at the top or mixed with apps.
 
 ## [1.0.0] - 2026-11-30
 
@@ -24,6 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Folder creation, renaming, app editing, deletion, 2×2 folder preview icons, and expanded folder overlay.
 - Top or alphabetical folder placement and option to hide apps already placed in folders.
 - Real-time app search bar with keyboard top-match launch and suggested apps row.
-- A–Z side fast scroller and customizable 4 / 5 / 6 column grid.
+- A–Z side fast scroller and customizable 4 or 5 column grid.
 - Custom Material 3 adaptive and monochrome launcher icon.
 - Local persistence in `SharedPreferences` with Android Auto Backup and device-transfer rules.

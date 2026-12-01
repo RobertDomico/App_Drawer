@@ -14,7 +14,7 @@ A Pixel Launcher–inspired Android app drawer built with **Jetpack Compose** an
 - **Pixel Launcher Aesthetic & Dynamic Color** — Edge-to-edge Material 3 UI with Material You dynamic color theming on Android 12+ and an adaptive monochrome launcher icon.
 - **Swipe Down at Top to Close** — Pulling down when already at the top of the app list interactively slides and fades the drawer down to reveal the home screen underneath, matching the Pixel Launcher gesture.
 - **Folder Organization** — Create, rename, edit, and delete folders with 2×2 preview badges. Each app belongs to at most one folder (apps already in another folder are hidden when adding apps to a folder), and you can pin folders to the top or sort them alphabetically alongside your apps, with an option to hide foldered apps from the main list.
-- **Alphabetical Main List & Drag-and-Drop Folders** — The main app grid stays strictly alphabetical for fast scanning, while folders support long-press drag-and-drop reordering both inside open folders and among top-pinned folders.
+- **Alphabetical Main Screen & Drag-and-Drop Inside Folders** — Both apps and folders on the main screen stay strictly alphabetical (with folders either pinned at the top or mixed A–Z with apps), while apps inside open folders support long-press drag-and-drop reordering.
 - **Uniform Pixel Icon Shapes** — Enforces a consistent mask across both adaptive and legacy non-adaptive icons, configurable in Settings:
   - Circle (Pixel default)
   - Square (rounded)
@@ -25,7 +25,7 @@ A Pixel Launcher–inspired Android app drawer built with **Jetpack Compose** an
 - **Fast Search & Suggestions** — Real-time search bar with instant top-match launch from the keyboard action button, plus a suggested apps row based on launch frequency and recency.
 - **A–Z Fast Scroller** — Touch-and-drag side index bar for jumping straight to any letter in the drawer.
 - **Hide Specific Apps** — Hide unwanted apps from the drawer and manage or unhide them anytime from Settings.
-- **Configurable Grid & Automatic Backup** — Choose 4, 5, or 6 columns; folders, hidden apps, and preferences are stored locally and included in Android Auto Backup / device-to-device transfer rules.
+- **Configurable Grid & Automatic Backup** — Choose 4 or 5 columns; folders, hidden apps, and preferences are stored locally and included in Android Auto Backup / device-to-device transfer rules.
 - **Privacy-First Permissions** — No `INTERNET` permission and no `QUERY_ALL_PACKAGES`; uses only a scoped `<queries>` declaration for launcher activities.
 
 ---
@@ -82,7 +82,7 @@ cd App_Drawer
 - **Open an app or folder:** Tap any app icon or folder tile.
 - **Close the drawer:** When scrolled to the top of the list, swipe down anywhere on the app grid or search bar.
 - **App / Folder options:** Long-press an app to add/move it to a folder, hide it, or open system App Info. Long-press a folder to rename, edit apps, or delete it.
-- **Reorder folders & folder apps:** Long-press and drag apps inside an open folder (or top-pinned folders on the main grid) to reorder them.
+- **Reorder apps in a folder:** Open a folder, then long-press and drag apps to arrange them in your preferred order.
 - **Drawer settings:** Tap the tune/settings icon in the search bar to adjust grid columns, icon shape, folder placement, suggestions row, and hidden apps.
 
 ---

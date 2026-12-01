@@ -41,7 +41,6 @@ data class DrawerUiState(
     val searchQuery: String = "",
     val suggestedApps: List<AppEntry> = emptyList(),
     val drawerItems: List<DrawerItem> = emptyList(),
-    val topFolderCount: Int = 0,
     val searchResults: List<DrawerItem> = emptyList(),
     val letterIndexMap: Map<Char, Int> = emptyMap(),
     val openFolderId: String? = null,
@@ -352,25 +351,6 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun reorderTopFolders(fromIndex: Int, toIndex: Int) {
-        val state = _uiState.value
-        val limit = state.topFolderCount
-        if (fromIndex !in 0 until limit || toIndex !in 0 until limit || fromIndex == toIndex) {
-            return
-        }
-        val fromFolderId = (state.drawerItems[fromIndex] as? DrawerItem.Folder)?.folder?.id ?: return
-        val toFolderId = (state.drawerItems[toIndex] as? DrawerItem.Folder)?.folder?.id ?: return
-        val mutableFolders = state.folders.toMutableList()
-        val fIdx = mutableFolders.indexOfFirst { it.id == fromFolderId }
-        val tIdx = mutableFolders.indexOfFirst { it.id == toFolderId }
-        if (fIdx >= 0 && tIdx >= 0) {
-            val moved = mutableFolders.removeAt(fIdx)
-            mutableFolders.add(tIdx, moved)
-            persistFolders(mutableFolders)
-            _uiState.update { s -> recompute(s.copy(folders = mutableFolders)) }
-        }
-    }
-
     fun reorderFolderApps(folderId: String, fromIndex: Int, toIndex: Int) {
         val state = _uiState.value
         val folder = state.folders.firstOrNull { it.id == folderId } ?: return
@@ -436,14 +416,19 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             emptyList()
         }
 
-        // Folder items preserving user's custom drag-and-drop app ordering inside each folder
-        val folderItems = state.folders.map { folder ->
-            val resolvedApps = folder.appKeys.mapNotNull { appsByKey[it] }
-            DrawerItem.Folder(folder = folder, apps = resolvedApps)
-        }
+        // Folders on the main screen are always alphabetical; apps inside each folder preserve drag-and-drop order
+        val folderItems = state.folders
+            .map { folder ->
+                val resolvedApps = folder.appKeys.mapNotNull { appsByKey[it] }
+                DrawerItem.Folder(folder = folder, apps = resolvedApps)
+            }
+            .sortedWith { a, b ->
+                val cmp = collator.compare(a.displayLabel, b.displayLabel)
+                if (cmp != 0) cmp else a.itemKey.compareTo(b.itemKey)
+            }
 
         val folderedKeys = if (state.settings.hideAppsInFolders) {
-            state.folders.flatMap { it.appKeys }.toHashSet()
+            state.folders.asSequence().flatMap { it.appKeys.asSequence() }.toHashSet()
         } else {
             emptySet()
         }
@@ -454,7 +439,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             .map { DrawerItem.App(it) }
 
         val mainItems: List<DrawerItem> = when (state.settings.folderPlacement) {
-            // Preserve custom drag-and-drop folder order at top, alphabetical A–Z apps below
+            // Alphabetical folders pinned at top, alphabetical A–Z apps below
             FolderPlacement.TOP -> folderItems + standaloneAppItems
             FolderPlacement.ALPHABETICAL -> (folderItems + standaloneAppItems).sortedWith { a, b ->
                 val cmp = collator.compare(a.displayLabel, b.displayLabel)
@@ -485,7 +470,6 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             val matchingFolders = folderItems
                 .filter { it.displayLabel.contains(query, ignoreCase = true) }
-                .sortedWith { a, b -> collator.compare(a.displayLabel, b.displayLabel) }
             val matchingApps = visibleApps
                 .filter {
                     it.label.contains(query, ignoreCase = true) ||
@@ -502,7 +486,6 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
         return state.copy(
             suggestedApps = suggested,
             drawerItems = mainItems,
-            topFolderCount = topFolderCount,
             searchResults = searchResults,
             letterIndexMap = letterMap,
         )
