@@ -640,12 +640,10 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             val matchingFolders = folderItems
                 .filter { it.displayLabel.contains(query, ignoreCase = true) }
             val matchingApps = visibleApps
-                .filter {
-                    it.label.contains(query, ignoreCase = true) ||
-                        it.packageName.contains(query, ignoreCase = true)
-                }
+                .filter { it.label.contains(query, ignoreCase = true) }
                 .sortedWith(
                     compareByDescending<AppEntry> { it.label.startsWith(query, ignoreCase = true) }
+                        .thenByDescending { it.label.hasWordStartingWith(query) }
                         .thenComparator { a, b -> collator.compare(a.label, b.label) },
                 )
                 .map { DrawerItem.App(it) }
@@ -670,4 +668,13 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
     companion object {
         private const val MAX_SUGGESTED_APPS = 8
     }
+}
+
+private fun String.hasWordStartingWith(query: String): Boolean {
+    var index = indexOf(query, ignoreCase = true)
+    while (index >= 0) {
+        if ((index == 0) || !this[index - 1].isLetterOrDigit()) return true
+        index = indexOf(query, startIndex = index + 1, ignoreCase = true)
+    }
+    return false
 }

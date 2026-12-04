@@ -109,10 +109,7 @@ fun FolderAppPickerSheet(
             allApps
         } else {
             val q = filterQuery.trim()
-            allApps.filter {
-                it.label.contains(q, ignoreCase = true) ||
-                    it.packageName.contains(q, ignoreCase = true)
-            }
+            allApps.filter { it.label.contains(q, ignoreCase = true) }
         }
         if (filterQuery.isBlank() && initialSelectedKeys.isNotEmpty()) {
             filtered.sortedByDescending { it.key in initialSelectedKeys }
@@ -304,10 +301,7 @@ fun HiddenAppsSheet(
             allApps
         } else {
             val q = filterQuery.trim()
-            allApps.filter {
-                it.label.contains(q, ignoreCase = true) ||
-                    it.packageName.contains(q, ignoreCase = true)
-            }
+            allApps.filter { it.label.contains(q, ignoreCase = true) }
         }
         if (filterQuery.isBlank() && initialHidden.isNotEmpty()) {
             filtered.sortedByDescending { it.key in initialHidden }
