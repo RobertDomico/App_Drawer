@@ -54,17 +54,17 @@ data class DrawerUiState(
     val letterIndexMap: Map<Char, Int> = emptyMap(),
     val openFolderId: String? = null,
     val activeDialog: DrawerDialog? = null,
-    val notificationPackages: Set<String> = emptySet(),
+    val notificationCounts: Map<String, Int> = emptyMap(),
     val hasNotificationAccess: Boolean = false,
 ) {
     val isSearching: Boolean
         get() = searchQuery.isNotBlank()
 
-    val activeNotificationPackages: Set<String>
+    val activeNotificationCounts: Map<String, Int>
         get() = if (settings.showNotificationDots && hasNotificationAccess) {
-            notificationPackages
+            notificationCounts
         } else {
-            emptySet()
+            emptyMap()
         }
 
     val visibleApps: List<AppEntry>
@@ -106,7 +106,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
                 folders = loadAndDeduplicateFolders(),
                 hiddenAppKeys = storage.loadHiddenApps(),
                 settings = storage.loadSettings(),
-                notificationPackages = NotificationBadgeStore.activePackages.value,
+                notificationCounts = NotificationBadgeStore.activeCounts.value,
                 hasNotificationAccess = NotificationBadgeStore.isNotificationAccessGranted(application),
             )
             if (cachedApps.isNotEmpty()) recompute(initial) else initial
@@ -131,9 +131,9 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
         refreshApps()
         refreshNotificationAccess()
         viewModelScope.launch {
-            NotificationBadgeStore.activePackages.collect { packages ->
+            NotificationBadgeStore.activeCounts.collect { counts ->
                 _uiState.update { state ->
-                    state.copy(notificationPackages = packages)
+                    state.copy(notificationCounts = counts)
                 }
             }
         }

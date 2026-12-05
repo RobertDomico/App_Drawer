@@ -28,6 +28,17 @@ enum class FolderPlacement {
     ALPHABETICAL,
 }
 
+enum class NotificationBadgeColor(val displayName: String) {
+    THEME("Theme"),
+    RED("Red"),
+    ORANGE("Orange"),
+    YELLOW("Yellow"),
+    GREEN("Green"),
+    BLUE("Blue"),
+    PURPLE("Purple"),
+    PINK("Pink"),
+}
+
 @Immutable
 data class DrawerSettings(
     val columns: Int = 5,
@@ -38,6 +49,8 @@ data class DrawerSettings(
     val hideAppsInFolders: Boolean = true,
     val showSuggestions: Boolean = true,
     val showNotificationDots: Boolean = true,
+    val showNotificationCount: Boolean = false,
+    val notificationBadgeColor: NotificationBadgeColor = NotificationBadgeColor.THEME,
 )
 
 data class LaunchRecord(

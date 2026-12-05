@@ -1,5 +1,6 @@
 package com.example.appdrawer.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -71,6 +73,7 @@ import com.example.appdrawer.model.AppFolder
 import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.FolderPlacement
 import com.example.appdrawer.model.IconShape
+import com.example.appdrawer.model.NotificationBadgeColor
 import com.example.appdrawer.model.toComposeShape
 import java.text.Collator
 
@@ -927,12 +930,82 @@ fun DrawerSettingsSheet(
             if (hasNotificationAccess) {
                 SettingsSwitchRow(
                     title = "Notification dots",
-                    subtitle = "Show a dot on apps and folders with active notifications",
+                    subtitle = "Show a badge on apps and folders with active notifications",
                     checked = settings.showNotificationDots,
                     onCheckedChange = { checked ->
                         onUpdateSettings { it.copy(showNotificationDots = checked) }
                     },
                 )
+
+                AnimatedVisibility(visible = settings.showNotificationDots) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SettingsSwitchRow(
+                            title = "Show notification count",
+                            subtitle = "Display unread notification counts inside badges",
+                            checked = settings.showNotificationCount,
+                            onCheckedChange = { checked ->
+                                onUpdateSettings { it.copy(showNotificationCount = checked) }
+                            },
+                        )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = "Dot color",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            NotificationBadge(
+                                count = 3,
+                                borderColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                dotSize = 12.dp,
+                                style = NotificationBadgeStyle(
+                                    showCount = settings.showNotificationCount,
+                                    color = settings.notificationBadgeColor,
+                                ),
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            for (colorOption in NotificationBadgeColor.entries) {
+                                val selected = settings.notificationBadgeColor == colorOption
+                                val (swatchColor, _) = colorOption.resolveBadgeColors()
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        onUpdateSettings {
+                                            it.copy(notificationBadgeColor = colorOption)
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .background(swatchColor)
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = MaterialTheme.colorScheme.outline.copy(
+                                                        alpha = 0.45f,
+                                                    ),
+                                                    shape = CircleShape,
+                                                ),
+                                        )
+                                    },
+                                    label = { Text(colorOption.displayName) },
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                }
             } else {
                 Row(
                     modifier = Modifier

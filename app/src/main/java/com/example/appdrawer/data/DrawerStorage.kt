@@ -7,6 +7,7 @@ import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.FolderPlacement
 import com.example.appdrawer.model.IconShape
 import com.example.appdrawer.model.LaunchRecord
+import com.example.appdrawer.model.NotificationBadgeColor
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -64,6 +65,14 @@ class DrawerStorage(context: Context) {
             val hideAppsInFolders = obj.optBoolean("hideAppsInFolders", true)
             val showSuggestions = obj.optBoolean("showSuggestions", true)
             val showNotificationDots = obj.optBoolean("showNotificationDots", true)
+            val showNotificationCount = obj.optBoolean("showNotificationCount", false)
+            val badgeColorName = obj.optString(
+                "notificationBadgeColor",
+                NotificationBadgeColor.THEME.name,
+            )
+            val notificationBadgeColor = runCatching {
+                NotificationBadgeColor.valueOf(badgeColorName)
+            }.getOrDefault(NotificationBadgeColor.THEME)
             DrawerSettings(
                 columns = columns,
                 folderPlacement = placement,
@@ -73,6 +82,8 @@ class DrawerStorage(context: Context) {
                 hideAppsInFolders = hideAppsInFolders,
                 showSuggestions = showSuggestions,
                 showNotificationDots = showNotificationDots,
+                showNotificationCount = showNotificationCount,
+                notificationBadgeColor = notificationBadgeColor,
             )
         }.getOrDefault(DrawerSettings())
     }
@@ -87,6 +98,8 @@ class DrawerStorage(context: Context) {
             put("hideAppsInFolders", settings.hideAppsInFolders)
             put("showSuggestions", settings.showSuggestions)
             put("showNotificationDots", settings.showNotificationDots)
+            put("showNotificationCount", settings.showNotificationCount)
+            put("notificationBadgeColor", settings.notificationBadgeColor.name)
         }
         prefs.edit { putString(KEY_SETTINGS, obj.toString()) }
     }

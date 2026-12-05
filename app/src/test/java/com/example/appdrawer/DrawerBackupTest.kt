@@ -4,6 +4,8 @@ import com.example.appdrawer.data.DrawerBackupCodec
 import com.example.appdrawer.model.AppFolder
 import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.LaunchRecord
+import com.example.appdrawer.model.NotificationBadgeColor
+import com.example.appdrawer.ui.components.formatNotificationBadgeCount
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -39,11 +41,20 @@ class DrawerBackupTest {
     }
 
     @Test
-    fun sanitizeSettings_clampsColumnCount() {
+    fun sanitizeSettings_clampsColumnCountAndPreservesBadgeSettings() {
         assertEquals(4, DrawerBackupCodec.sanitizeSettings(DrawerSettings(columns = 2)).columns)
         assertEquals(4, DrawerBackupCodec.sanitizeSettings(DrawerSettings(columns = 4)).columns)
         assertEquals(5, DrawerBackupCodec.sanitizeSettings(DrawerSettings(columns = 5)).columns)
-        assertEquals(5, DrawerBackupCodec.sanitizeSettings(DrawerSettings(columns = 9)).columns)
+        val sanitized = DrawerBackupCodec.sanitizeSettings(
+            DrawerSettings(
+                columns = 9,
+                showNotificationCount = true,
+                notificationBadgeColor = NotificationBadgeColor.RED,
+            ),
+        )
+        assertEquals(5, sanitized.columns)
+        assertTrue(sanitized.showNotificationCount)
+        assertEquals(NotificationBadgeColor.RED, sanitized.notificationBadgeColor)
     }
 
     @Test
@@ -69,5 +80,14 @@ class DrawerBackupTest {
         )
         assertEquals("1 folder, 1 hidden app", DrawerBackupCodec.formatCountsSummary(1, 1))
         assertEquals("0 folders, 3 hidden apps", DrawerBackupCodec.formatCountsSummary(0, 3))
+    }
+
+    @Test
+    fun formatNotificationBadgeCount_capsAt99Plus() {
+        assertEquals("1", formatNotificationBadgeCount(1))
+        assertEquals("7", formatNotificationBadgeCount(7))
+        assertEquals("99", formatNotificationBadgeCount(99))
+        assertEquals("99+", formatNotificationBadgeCount(100))
+        assertEquals("99+", formatNotificationBadgeCount(250))
     }
 }

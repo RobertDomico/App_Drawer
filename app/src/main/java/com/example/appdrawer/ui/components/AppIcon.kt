@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -38,6 +40,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -49,10 +52,35 @@ import com.example.appdrawer.data.AppRepository
 import com.example.appdrawer.model.AppEntry
 import com.example.appdrawer.model.DrawerItem
 import com.example.appdrawer.model.IconShape
+import com.example.appdrawer.model.NotificationBadgeColor
 import com.example.appdrawer.model.ThemedIconPalette
 import com.example.appdrawer.model.toComposeShape
 
+@Immutable
+data class NotificationBadgeStyle(
+    val showCount: Boolean = false,
+    val color: NotificationBadgeColor = NotificationBadgeColor.THEME,
+)
+
 val LocalThemedIconPalette = compositionLocalOf<ThemedIconPalette?> { null }
+val LocalNotificationBadgeStyle = compositionLocalOf { NotificationBadgeStyle() }
+
+@Composable
+fun NotificationBadgeColor.resolveBadgeColors(): Pair<Color, Color> = when (this) {
+    NotificationBadgeColor.THEME ->
+        MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
+
+    NotificationBadgeColor.RED -> Color(0xFFD93025) to Color.White
+    NotificationBadgeColor.ORANGE -> Color(0xFFE65100) to Color.White
+    NotificationBadgeColor.YELLOW -> Color(0xFFF9AB00) to Color(0xFF1F1F1F)
+    NotificationBadgeColor.GREEN -> Color(0xFF1E8E3E) to Color.White
+    NotificationBadgeColor.BLUE -> Color(0xFF1A73E8) to Color.White
+    NotificationBadgeColor.PURPLE -> Color(0xFF8430CE) to Color.White
+    NotificationBadgeColor.PINK -> Color(0xFFD01884) to Color.White
+}
+
+internal fun formatNotificationBadgeCount(count: Int): String =
+    if (count > 99) "99+" else count.coerceAtLeast(1).toString()
 
 @Composable
 fun AppIconImage(
@@ -164,18 +192,46 @@ private fun MiniFolderSlot(
 }
 
 @Composable
-private fun NotificationDot(
+internal fun NotificationBadge(
+    count: Int,
     borderColor: Color,
-    size: Dp,
+    dotSize: Dp,
     modifier: Modifier = Modifier,
+    style: NotificationBadgeStyle = LocalNotificationBadgeStyle.current,
 ) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary)
-            .border(width = 1.5.dp, color = borderColor, shape = CircleShape),
-    )
+    if (count <= 0) return
+    val (containerColor, contentColor) = style.color.resolveBadgeColors()
+    if (style.showCount) {
+        val label = formatNotificationBadgeCount(count)
+        Box(
+            modifier = modifier
+                .height(19.dp)
+                .widthIn(min = 19.dp)
+                .clip(CircleShape)
+                .background(containerColor)
+                .border(width = 1.5.dp, color = borderColor, shape = CircleShape)
+                .padding(horizontal = if (label.length > 1) 5.dp else 0.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                color = contentColor,
+                fontSize = 10.sp,
+                lineHeight = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    } else {
+        Box(
+            modifier = modifier
+                .size(dotSize)
+                .clip(CircleShape)
+                .background(containerColor)
+                .border(width = 1.5.dp, color = borderColor, shape = CircleShape),
+        )
+    }
 }
 
 @Composable
@@ -187,10 +243,11 @@ fun AppGridTile(
     onLongClick: (() -> Unit)? = null,
     iconSize: Dp = 52.dp,
     iconShape: IconShape = IconShape.CIRCLE,
-    hasNotification: Boolean = false,
+    notificationCount: Int = 0,
     badgeBorderColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
 ) {
     val haptic = LocalHapticFeedback.current
+    val badgeStyle = LocalNotificationBadgeStyle.current
     val interactionModifier = when {
         (onClick != null) && (onLongClick != null) -> Modifier.combinedClickable(
             onClick = onClick,
@@ -218,13 +275,17 @@ fun AppGridTile(
                 size = iconSize,
                 iconShape = iconShape,
             )
-            if (hasNotification) {
-                NotificationDot(
+            if (notificationCount > 0) {
+                val badgeOffsetX = if (badgeStyle.showCount) 4.dp else 1.dp
+                val badgeOffsetY = if (badgeStyle.showCount) (-3).dp else (-1).dp
+                NotificationBadge(
+                    count = notificationCount,
                     borderColor = badgeBorderColor,
-                    size = (iconSize * 0.24f).coerceIn(11.dp, 14.dp),
+                    dotSize = (iconSize * 0.24f).coerceIn(11.dp, 14.dp),
+                    style = badgeStyle,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 1.dp, y = (-1).dp),
+                        .offset(x = badgeOffsetX, y = badgeOffsetY),
                 )
             }
         }
@@ -253,10 +314,11 @@ fun FolderGridTile(
     onLongClick: (() -> Unit)? = null,
     iconSize: Dp = 52.dp,
     iconShape: IconShape = IconShape.CIRCLE,
-    hasNotification: Boolean = false,
+    notificationCount: Int = 0,
     badgeBorderColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
 ) {
     val haptic = LocalHapticFeedback.current
+    val badgeStyle = LocalNotificationBadgeStyle.current
     val interactionModifier = when {
         (onClick != null) && (onLongClick != null) -> Modifier.combinedClickable(
             onClick = onClick,
@@ -284,13 +346,17 @@ fun FolderGridTile(
                 size = iconSize,
                 iconShape = iconShape,
             )
-            if (hasNotification) {
-                NotificationDot(
+            if (notificationCount > 0) {
+                val badgeOffsetX = if (badgeStyle.showCount) 4.dp else 1.dp
+                val badgeOffsetY = if (badgeStyle.showCount) (-3).dp else (-1).dp
+                NotificationBadge(
+                    count = notificationCount,
                     borderColor = badgeBorderColor,
-                    size = (iconSize * 0.24f).coerceIn(11.dp, 14.dp),
+                    dotSize = (iconSize * 0.24f).coerceIn(11.dp, 14.dp),
+                    style = badgeStyle,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 1.dp, y = (-1).dp),
+                        .offset(x = badgeOffsetX, y = badgeOffsetY),
                 )
             }
         }

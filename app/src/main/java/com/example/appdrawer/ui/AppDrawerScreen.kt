@@ -82,7 +82,9 @@ import com.example.appdrawer.ui.components.FolderGridTile
 import com.example.appdrawer.ui.components.FolderOptionsSheet
 import com.example.appdrawer.ui.components.FolderOverlay
 import com.example.appdrawer.ui.components.HiddenAppsSheet
+import com.example.appdrawer.ui.components.LocalNotificationBadgeStyle
 import com.example.appdrawer.ui.components.LocalThemedIconPalette
+import com.example.appdrawer.ui.components.NotificationBadgeStyle
 import com.example.appdrawer.ui.components.PickFolderSheet
 import com.example.appdrawer.ui.components.PixelSearchBar
 import com.example.appdrawer.ui.components.RenameFolderDialog
@@ -373,7 +375,20 @@ fun AppDrawerScreen(
         null
     }
 
-    CompositionLocalProvider(LocalThemedIconPalette provides themedPalette) {
+    val badgeStyle = remember(
+        state.settings.showNotificationCount,
+        state.settings.notificationBadgeColor,
+    ) {
+        NotificationBadgeStyle(
+            showCount = state.settings.showNotificationCount,
+            color = state.settings.notificationBadgeColor,
+        )
+    }
+
+    CompositionLocalProvider(
+        LocalThemedIconPalette provides themedPalette,
+        LocalNotificationBadgeStyle provides badgeStyle,
+    ) {
     Surface(
         modifier = modifier
             .fillMaxSize()
@@ -463,7 +478,7 @@ fun AppDrawerScreen(
                     val showSuggestedHeader = !state.isSearching && visibleSuggestions.isNotEmpty()
                     val headerOffset = if (showSuggestedHeader) 1 else 0
                     val iconShape = state.settings.iconShape
-                    val notificationPackages = state.activeNotificationPackages
+                    val notificationCounts = state.activeNotificationCounts
                     val showFastScroller =
                         !state.isSearching &&
                             (state.letterIndexMap.size >= 2) &&
@@ -535,7 +550,7 @@ fun AppDrawerScreen(
                                                                 repository = viewModel.repository,
                                                                 iconSize = iconSize,
                                                                 iconShape = iconShape,
-                                                                hasNotification = app.packageName in notificationPackages,
+                                                                notificationCount = notificationCounts[app.packageName] ?: 0,
                                                                 onClick = { launchAndClose(app) },
                                                                 onLongClick = {
                                                                     focusManager.clearFocus()
@@ -577,7 +592,7 @@ fun AppDrawerScreen(
                                                 repository = viewModel.repository,
                                                 iconSize = iconSize,
                                                 iconShape = iconShape,
-                                                hasNotification = item.entry.packageName in notificationPackages,
+                                                notificationCount = notificationCounts[item.entry.packageName] ?: 0,
                                                 onClick = { launchAndClose(item.entry) },
                                                 onLongClick = {
                                                     focusManager.clearFocus()
@@ -593,15 +608,17 @@ fun AppDrawerScreen(
                                         }
 
                                         is DrawerItem.Folder -> {
-                                            val folderHasNotification = item.apps.any {
-                                                it.packageName in notificationPackages
-                                            }
+                                            val folderNotificationCount = item.apps
+                                                .asSequence()
+                                                .map { it.packageName }
+                                                .distinct()
+                                                .sumOf { notificationCounts[it] ?: 0 }
                                             FolderGridTile(
                                                 folderItem = item,
                                                 repository = viewModel.repository,
                                                 iconSize = iconSize,
                                                 iconShape = iconShape,
-                                                hasNotification = folderHasNotification,
+                                                notificationCount = folderNotificationCount,
                                                 onClick = {
                                                     focusManager.clearFocus()
                                                     viewModel.openFolder(item.folder.id)
@@ -645,7 +662,7 @@ fun AppDrawerScreen(
                 folderItem = state.openFolderItem,
                 repository = viewModel.repository,
                 iconShape = state.settings.iconShape,
-                notificationPackages = state.activeNotificationPackages,
+                notificationCounts = state.activeNotificationCounts,
                 maxColumns = layoutSpec.folderMaxColumns,
                 maxGridHeight = layoutSpec.folderMaxGridHeight,
                 iconSize = layoutSpec.folderIconSize,

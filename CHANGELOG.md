@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Notification Count & Dot Color** options in Drawer Settings: toggle **Show notification count** to display unread counts (`1`–`99+`, including summed counts on folders) inside notification badges, and choose from 8 badge colors (`Theme`, `Red`, `Orange`, `Yellow`, `Green`, `Blue`, `Purple`, `Pink`) with a live badge preview (also persisted in JSON backups).
 - **Export / Import Backup (JSON)** in Drawer Settings using Android's Storage Access Framework (no storage permissions required), allowing users to save and restore folders, hidden apps, drawer settings, and suggested app history with schema validation, single-folder deduplication, and a pre-import preview confirmation dialog.
 - **Always open keyboard** setting in Drawer Settings that automatically focuses the search bar and raises the keyboard whenever the drawer opens (while dismissing the keyboard cleanly when scrolling the app grid).
 - Unfolded / foldable adaptive layout (`AdaptiveLayout.kt`) that automatically expands the app grid and suggested apps row to 6–8 columns on unfolded foldables, tablets, and landscape windows, centers the search bar and grid with balanced margins, scales open folders up to 5 columns, switches folder picker and hidden-app sheets to 2-column grids, and preserves dialog/rename state across fold/unfold configuration changes.

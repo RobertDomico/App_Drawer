@@ -6,6 +6,7 @@ import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.FolderPlacement
 import com.example.appdrawer.model.IconShape
 import com.example.appdrawer.model.LaunchRecord
+import com.example.appdrawer.model.NotificationBadgeColor
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -54,6 +55,8 @@ object DrawerBackupCodec {
                     put("hideAppsInFolders", sanitizedSettings.hideAppsInFolders)
                     put("showSuggestions", sanitizedSettings.showSuggestions)
                     put("showNotificationDots", sanitizedSettings.showNotificationDots)
+                    put("showNotificationCount", sanitizedSettings.showNotificationCount)
+                    put("notificationBadgeColor", sanitizedSettings.notificationBadgeColor.name)
                 },
             )
             put(
@@ -222,6 +225,12 @@ object DrawerBackupCodec {
         val iconShapeName = obj.optString("iconShape", defaults.iconShape.name)
         val iconShape = runCatching { IconShape.valueOf(iconShapeName) }
             .getOrDefault(defaults.iconShape)
+        val badgeColorName = obj.optString(
+            "notificationBadgeColor",
+            defaults.notificationBadgeColor.name,
+        )
+        val badgeColor = runCatching { NotificationBadgeColor.valueOf(badgeColorName) }
+            .getOrDefault(defaults.notificationBadgeColor)
         return DrawerSettings(
             columns = columns,
             folderPlacement = placement,
@@ -234,6 +243,11 @@ object DrawerBackupCodec {
                 "showNotificationDots",
                 defaults.showNotificationDots,
             ),
+            showNotificationCount = obj.optBoolean(
+                "showNotificationCount",
+                defaults.showNotificationCount,
+            ),
+            notificationBadgeColor = badgeColor,
         )
     }
 

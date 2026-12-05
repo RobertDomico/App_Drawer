@@ -14,20 +14,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 object NotificationBadgeStore {
-    private val _activePackages = MutableStateFlow<Set<String>>(emptySet())
-    val activePackages: StateFlow<Set<String>> = _activePackages.asStateFlow()
+    private val _activeCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val activeCounts: StateFlow<Map<String, Int>> = _activeCounts.asStateFlow()
 
     private val _isConnected = MutableStateFlow(false)
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
 
-    internal fun updatePackages(packages: Set<String>) {
-        _activePackages.value = packages
+    internal fun updateCounts(counts: Map<String, Int>) {
+        _activeCounts.value = counts
     }
 
     internal fun setConnected(connected: Boolean) {
         _isConnected.value = connected
         if (!connected) {
-            _activePackages.value = emptySet()
+            _activeCounts.value = emptyMap()
         }
     }
 
@@ -90,14 +90,16 @@ class DrawerNotificationListenerService : NotificationListenerService() {
     private fun syncActiveNotifications(rankingMap: RankingMap?) {
         val notifications = runCatching { activeNotifications }.getOrNull() ?: return
         val ranking = Ranking()
-        val packages = HashSet<String>()
+        val counts = HashMap<String, Int>()
 
         for (sbn in notifications) {
             if (shouldShowBadge(sbn, rankingMap, ranking)) {
-                packages.add(sbn.packageName)
+                val number = sbn.notification?.number ?: 0
+                val increment = if (number > 0) number else 1
+                counts[sbn.packageName] = (counts[sbn.packageName] ?: 0) + increment
             }
         }
-        NotificationBadgeStore.updatePackages(packages)
+        NotificationBadgeStore.updateCounts(counts)
     }
 
     private fun shouldShowBadge(
