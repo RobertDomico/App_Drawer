@@ -460,6 +460,7 @@ fun AppOptionsSheet(
     onRemoveFromFolder: () -> Unit,
     onHideApp: () -> Unit,
     onAppInfo: () -> Unit,
+    uninstallLabel: String? = "Uninstall",
     onUninstall: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -538,12 +539,14 @@ fun AppOptionsSheet(
                 onClick = onAppInfo,
             )
 
-            SheetActionRow(
-                iconRes = R.drawable.ic_delete,
-                title = "Uninstall",
-                tint = MaterialTheme.colorScheme.error,
-                onClick = onUninstall,
-            )
+            if (uninstallLabel != null) {
+                SheetActionRow(
+                    iconRes = R.drawable.ic_delete,
+                    title = uninstallLabel,
+                    tint = MaterialTheme.colorScheme.error,
+                    onClick = onUninstall,
+                )
+            }
         }
     }
 }

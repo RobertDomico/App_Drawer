@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Sorted folders on the main page (and in the folder picker sheet) strictly alphabetically, whether pinned at the top or mixed with apps.
 
 ### Fixed
+- Fixed app uninstallation from the app options sheet by declaring `REQUEST_DELETE_PACKAGES` (required by Android's package installer for `ACTION_DELETE`), showing **Uninstall updates** for updated system apps, and hiding the uninstall option for non-removable system apps.
 - Fixed long-press gesture conflict inside folders where releasing a long-pressed app icon launched the app instead of opening the app actions sheet (and fixed horizontal hit-testing offset on folder grids).
 
 ## [1.0.0] - 2026-11-30

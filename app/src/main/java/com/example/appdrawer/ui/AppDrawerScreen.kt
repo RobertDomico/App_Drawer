@@ -781,6 +781,9 @@ fun AppDrawerScreen(
             } ?: state.folders.firstOrNull { dialog.app.key in it.appKeys }
             val effectiveFolderId = containingFolder?.id
             val otherFoldersExist = state.folders.any { it.id != effectiveFolderId }
+            val uninstallLabel = remember(dialog.app.packageName) {
+                viewModel.repository.uninstallActionLabel(dialog.app.packageName)
+            }
             AppOptionsSheet(
                 app = dialog.app,
                 containingFolder = containingFolder,
@@ -808,6 +811,7 @@ fun AppDrawerScreen(
                 },
                 onHideApp = { viewModel.hideApp(dialog.app.key) },
                 onAppInfo = { viewModel.openAppInfo(dialog.app) },
+                uninstallLabel = uninstallLabel,
                 onUninstall = { viewModel.uninstallApp(dialog.app) },
             )
         }

@@ -3,6 +3,7 @@ package com.example.appdrawer.data
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -160,6 +161,20 @@ class AppRepository(private val context: Context) {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { context.startActivity(intent) }
+    }
+
+    fun uninstallActionLabel(packageName: String): String? {
+        return runCatching {
+            val flags = packageManager.getApplicationInfo(
+                packageName,
+                PackageManager.ApplicationInfoFlags.of(0),
+            ).flags
+            when {
+                (flags and ApplicationInfo.FLAG_SYSTEM) == 0 -> "Uninstall"
+                (flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0 -> "Uninstall updates"
+                else -> null
+            }
+        }.getOrNull()
     }
 
     fun uninstallApp(packageName: String) {
