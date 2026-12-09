@@ -48,13 +48,19 @@ class DrawerBackupTest {
         val sanitized = DrawerBackupCodec.sanitizeSettings(
             DrawerSettings(
                 columns = 9,
+                iconSizePercent = 200,
                 showNotificationCount = true,
                 notificationBadgeColor = NotificationBadgeColor.RED,
             ),
         )
         assertEquals(5, sanitized.columns)
+        assertEquals(DrawerSettings.MAX_ICON_SIZE_PERCENT, sanitized.iconSizePercent)
         assertTrue(sanitized.showNotificationCount)
         assertEquals(NotificationBadgeColor.RED, sanitized.notificationBadgeColor)
+        assertEquals(
+            DrawerSettings.MIN_ICON_SIZE_PERCENT,
+            DrawerBackupCodec.sanitizeSettings(DrawerSettings(iconSizePercent = 10)).iconSizePercent,
+        )
     }
 
     @Test

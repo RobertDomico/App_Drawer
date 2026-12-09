@@ -44,6 +44,7 @@ data class DrawerSettings(
     val columns: Int = 5,
     val folderPlacement: FolderPlacement = FolderPlacement.TOP,
     val iconShape: IconShape = IconShape.CIRCLE,
+    val iconSizePercent: Int = DEFAULT_ICON_SIZE_PERCENT,
     val themedIcons: Boolean = false,
     val alwaysOpenKeyboard: Boolean = false,
     val hideAppsInFolders: Boolean = true,
@@ -51,7 +52,13 @@ data class DrawerSettings(
     val showNotificationDots: Boolean = true,
     val showNotificationCount: Boolean = false,
     val notificationBadgeColor: NotificationBadgeColor = NotificationBadgeColor.THEME,
-)
+) {
+    companion object {
+        const val MIN_ICON_SIZE_PERCENT = 80
+        const val MAX_ICON_SIZE_PERCENT = 120
+        const val DEFAULT_ICON_SIZE_PERCENT = 100
+    }
+}
 
 data class LaunchRecord(
     val appKey: String,

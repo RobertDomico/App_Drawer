@@ -21,7 +21,7 @@ class AdaptiveLayoutTest {
         assertEquals(DrawerWindowWidthClass.COMPACT, spec4.widthClass)
         assertFalse(spec4.isUnfoldedOrLarge)
         assertEquals(4, spec4.gridColumns)
-        assertEquals(56.dp, spec4.iconSize)
+        assertEquals(60.dp, spec4.iconSize)
         assertEquals(Dp.Unspecified, spec4.searchBarMaxWidth)
         assertEquals(4, spec4.folderMaxColumns)
         assertEquals(1, spec4.pickerColumns)
@@ -33,7 +33,7 @@ class AdaptiveLayoutTest {
             windowHeight = 893.dp,
         )
         assertEquals(5, spec5.gridColumns)
-        assertEquals(50.dp, spec5.iconSize)
+        assertEquals(56.dp, spec5.iconSize)
     }
 
     @Test
@@ -84,5 +84,35 @@ class AdaptiveLayoutTest {
         assertEquals(7, landscapePhone.gridColumns)
         assertFalse(landscapePhone.showFastScrollerOnHeight)
         assertTrue(landscapePhone.folderMaxGridHeight >= 260.dp)
+    }
+
+    @Test
+    fun iconSizePercent_scalesIconsAndClampsToSafeBounds() {
+        val smaller = computeDrawerLayoutSpec(
+            baseColumns = 5,
+            windowWidth = 412.dp,
+            windowHeight = 893.dp,
+            iconSizePercent = 85,
+        )
+        assertEquals(56.dp * 0.85f, smaller.iconSize)
+        assertEquals(56.dp * 0.85f, smaller.folderIconSize)
+
+        val larger = computeDrawerLayoutSpec(
+            baseColumns = 5,
+            windowWidth = 412.dp,
+            windowHeight = 893.dp,
+            iconSizePercent = 120,
+        )
+        assertTrue(larger.iconSize > 56.dp)
+        assertTrue(larger.iconSize <= 70.dp)
+
+        // Out-of-range values are safely clamped to 80%..120%
+        val clampedLow = computeDrawerLayoutSpec(
+            baseColumns = 5,
+            windowWidth = 412.dp,
+            windowHeight = 893.dp,
+            iconSizePercent = 30,
+        )
+        assertEquals(56.dp * 0.80f, clampedLow.iconSize)
     }
 }

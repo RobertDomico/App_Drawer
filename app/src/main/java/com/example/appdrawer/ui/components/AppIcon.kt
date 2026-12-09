@@ -132,19 +132,14 @@ fun FolderPreviewIcon(
 ) {
     val previewApps = remember(apps) { apps.take(4) }
     val containerShape = remember(iconShape) { iconShape.toComposeShape() }
-    val miniIconSize = size * 0.32f
-    val innerGap = size * 0.06f
+    val miniIconSize = size * 0.385f
+    val innerGap = size * 0.045f
 
     Box(
         modifier = modifier
             .size(size)
             .clip(containerShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                shape = containerShape,
-            ),
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
         if (previewApps.isEmpty()) {
@@ -265,7 +260,7 @@ fun AppGridTile(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .then(interactionModifier)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
+            .padding(horizontal = 2.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(modifier = Modifier.size(iconSize)) {
@@ -336,7 +331,7 @@ fun FolderGridTile(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .then(interactionModifier)
-            .padding(horizontal = 4.dp, vertical = 10.dp),
+            .padding(horizontal = 2.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(modifier = Modifier.size(iconSize)) {

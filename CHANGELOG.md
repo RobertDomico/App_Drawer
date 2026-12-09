@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Icon size** fine-tuning slider (`80%–120%` with live `%` and `dp` readout plus one-tap **Reset** to Pixel default) in Drawer Settings, persisted locally and included in JSON backups.
 - **Notification Count & Dot Color** options in Drawer Settings: toggle **Show notification count** to display unread counts (`1`–`99+`, including summed counts on folders) inside notification badges, and choose from 8 badge colors (`Theme`, `Red`, `Orange`, `Yellow`, `Green`, `Blue`, `Purple`, `Pink`) with a live badge preview (also persisted in JSON backups).
 - **Export / Import Backup (JSON)** in Drawer Settings using Android's Storage Access Framework (no storage permissions required), allowing users to save and restore folders, hidden apps, drawer settings, and suggested app history with schema validation, single-folder deduplication, and a pre-import preview confirmation dialog.
 - **Always open keyboard** setting in Drawer Settings that automatically focuses the search bar and raises the keyboard whenever the drawer opens (while dismissing the keyboard cleanly when scrolling the app grid).
@@ -22,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub repository documentation (`README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, `LICENSE`, and issue/PR templates).
 
 ### Changed
+- Matched Pixel Launcher icon sizes (`56dp` for 5-column phones and `60dp` for 4-column phones, unfolded foldables, and tablets) and enlarged closed-folder 2×2 preview icons with tighter spacing and a clean borderless tonal container.
 - Updated app search (main drawer, folder app picker, and hidden apps list) to match display names only instead of internal package names, ranking prefix and word-start matches first.
 - Automatically close App Drawer and remove it from Recents (`finishAndRemoveTask()`) both when swiping down at the top to dismiss (with zero exit-transition flicker via `overrideActivityTransition`) and whenever an app is launched from the main grid, suggested row, search results, or a folder, while caching the installed app list and shaped icons across activity instances for instant reopening.
 - Adapted open folder grid sizing to stay compact and square (`1×1`, `2×1`, `2×2`, `3×3`) before expanding to 4 columns with scrolling for folders with 10+ apps.

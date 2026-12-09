@@ -365,7 +365,10 @@ fun AppDrawerScreen(
 
     val pullProgress = (pullDownOffsetPx / dismissSlideTargetPx).coerceIn(0f, 1f)
     val topCornerRadius = (pullProgress * 36f).coerceAtMost(28f).dp
-    val layoutSpec = rememberDrawerLayoutSpec(baseColumns = state.settings.columns)
+    val layoutSpec = rememberDrawerLayoutSpec(
+        baseColumns = state.settings.columns,
+        iconSizePercent = state.settings.iconSizePercent,
+    )
     val themedPalette = if (state.settings.themedIcons) {
         ThemedIconPalette(
             backgroundColor = MaterialTheme.colorScheme.primaryContainer.toArgb(),
@@ -884,6 +887,7 @@ fun AppDrawerScreen(
                 hiddenAppCount = state.hiddenAppCount,
                 hasNotificationAccess = state.hasNotificationAccess,
                 effectiveColumns = layoutSpec.gridColumns,
+                effectiveIconSize = layoutSpec.iconSize,
                 isUnfoldedOrLarge = layoutSpec.isUnfoldedOrLarge,
                 onDismiss = viewModel::dismissDialog,
                 onManageHiddenApps = {

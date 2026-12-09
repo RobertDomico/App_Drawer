@@ -41,11 +41,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +66,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.appdrawer.R
 import com.example.appdrawer.data.AppRepository
@@ -76,6 +80,7 @@ import com.example.appdrawer.model.IconShape
 import com.example.appdrawer.model.NotificationBadgeColor
 import com.example.appdrawer.model.toComposeShape
 import java.text.Collator
+import kotlin.math.roundToInt
 
 private val StringSetSaver: Saver<Set<String>, List<String>> = Saver(
     save = { it.toList() },
@@ -759,6 +764,7 @@ fun DrawerSettingsSheet(
     hiddenAppCount: Int,
     hasNotificationAccess: Boolean,
     effectiveColumns: Int = settings.columns,
+    effectiveIconSize: Dp = 56.dp,
     isUnfoldedOrLarge: Boolean = false,
     onDismiss: () -> Unit,
     onManageHiddenApps: () -> Unit,
@@ -862,6 +868,96 @@ fun DrawerSettingsSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            val iconSizeSliderState = remember {
+                SliderState(
+                    value = settings.iconSizePercent.toFloat(),
+                    trackRange = DrawerSettings.MIN_ICON_SIZE_PERCENT.toFloat()..
+                        DrawerSettings.MAX_ICON_SIZE_PERCENT.toFloat(),
+                )
+            }
+            LaunchedEffect(settings.iconSizePercent) {
+                if (iconSizeSliderState.value.roundToInt() != settings.iconSizePercent) {
+                    iconSizeSliderState.value = settings.iconSizePercent.toFloat()
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Icon size",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "${settings.iconSizePercent}% (${effectiveIconSize.value.roundToInt()} dp)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (settings.iconSizePercent != DrawerSettings.DEFAULT_ICON_SIZE_PERCENT) {
+                        Text(
+                            text = "Reset",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    iconSizeSliderState.value =
+                                        DrawerSettings.DEFAULT_ICON_SIZE_PERCENT.toFloat()
+                                    onUpdateSettings {
+                                        it.copy(
+                                            iconSizePercent = DrawerSettings.DEFAULT_ICON_SIZE_PERCENT,
+                                        )
+                                    }
+                                }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+            Slider(
+                state = iconSizeSliderState,
+                onValueChange = { raw ->
+                    iconSizeSliderState.value = raw
+                    val rounded = raw.roundToInt().coerceIn(
+                        DrawerSettings.MIN_ICON_SIZE_PERCENT,
+                        DrawerSettings.MAX_ICON_SIZE_PERCENT,
+                    )
+                    if (rounded != settings.iconSizePercent) {
+                        onUpdateSettings { it.copy(iconSizePercent = rounded) }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Smaller",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Pixel default",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Larger",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 

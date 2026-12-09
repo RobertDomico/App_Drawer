@@ -50,6 +50,7 @@ object DrawerBackupCodec {
                     put("columns", sanitizedSettings.columns)
                     put("folderPlacement", sanitizedSettings.folderPlacement.name)
                     put("iconShape", sanitizedSettings.iconShape.name)
+                    put("iconSizePercent", sanitizedSettings.iconSizePercent)
                     put("themedIcons", sanitizedSettings.themedIcons)
                     put("alwaysOpenKeyboard", sanitizedSettings.alwaysOpenKeyboard)
                     put("hideAppsInFolders", sanitizedSettings.hideAppsInFolders)
@@ -235,6 +236,7 @@ object DrawerBackupCodec {
             columns = columns,
             folderPlacement = placement,
             iconShape = iconShape,
+            iconSizePercent = obj.optInt("iconSizePercent", defaults.iconSizePercent),
             themedIcons = obj.optBoolean("themedIcons", defaults.themedIcons),
             alwaysOpenKeyboard = obj.optBoolean("alwaysOpenKeyboard", defaults.alwaysOpenKeyboard),
             hideAppsInFolders = obj.optBoolean("hideAppsInFolders", defaults.hideAppsInFolders),
@@ -252,7 +254,13 @@ object DrawerBackupCodec {
     }
 
     internal fun sanitizeSettings(settings: DrawerSettings): DrawerSettings =
-        settings.copy(columns = settings.columns.coerceIn(4, 5))
+        settings.copy(
+            columns = settings.columns.coerceIn(4, 5),
+            iconSizePercent = settings.iconSizePercent.coerceIn(
+                DrawerSettings.MIN_ICON_SIZE_PERCENT,
+                DrawerSettings.MAX_ICON_SIZE_PERCENT,
+            ),
+        )
 
     internal fun sanitizeFolders(folders: List<AppFolder>): List<AppFolder> {
         val seenIds = HashSet<String>()

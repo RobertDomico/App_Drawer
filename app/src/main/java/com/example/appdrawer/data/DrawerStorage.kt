@@ -60,6 +60,13 @@ class DrawerStorage(context: Context) {
             val iconShapeName = obj.optString("iconShape", IconShape.CIRCLE.name)
             val iconShape = runCatching { IconShape.valueOf(iconShapeName) }
                 .getOrDefault(IconShape.CIRCLE)
+            val iconSizePercent = obj.optInt(
+                "iconSizePercent",
+                DrawerSettings.DEFAULT_ICON_SIZE_PERCENT,
+            ).coerceIn(
+                DrawerSettings.MIN_ICON_SIZE_PERCENT,
+                DrawerSettings.MAX_ICON_SIZE_PERCENT,
+            )
             val themedIcons = obj.optBoolean("themedIcons", false)
             val alwaysOpenKeyboard = obj.optBoolean("alwaysOpenKeyboard", false)
             val hideAppsInFolders = obj.optBoolean("hideAppsInFolders", true)
@@ -77,6 +84,7 @@ class DrawerStorage(context: Context) {
                 columns = columns,
                 folderPlacement = placement,
                 iconShape = iconShape,
+                iconSizePercent = iconSizePercent,
                 themedIcons = themedIcons,
                 alwaysOpenKeyboard = alwaysOpenKeyboard,
                 hideAppsInFolders = hideAppsInFolders,
@@ -93,6 +101,7 @@ class DrawerStorage(context: Context) {
             put("columns", settings.columns)
             put("folderPlacement", settings.folderPlacement.name)
             put("iconShape", settings.iconShape.name)
+            put("iconSizePercent", settings.iconSizePercent)
             put("themedIcons", settings.themedIcons)
             put("alwaysOpenKeyboard", settings.alwaysOpenKeyboard)
             put("hideAppsInFolders", settings.hideAppsInFolders)
