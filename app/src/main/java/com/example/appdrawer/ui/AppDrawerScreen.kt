@@ -8,6 +8,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -28,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -49,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -63,6 +67,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -76,6 +81,7 @@ import com.example.appdrawer.ui.components.AlphabetFastScroller
 import com.example.appdrawer.ui.components.AppGridTile
 import com.example.appdrawer.ui.components.AppOptionsSheet
 import com.example.appdrawer.ui.components.ConfirmImportBackupDialog
+import com.example.appdrawer.ui.components.DragOverlayItem
 import com.example.appdrawer.ui.components.DrawerSettingsSheet
 import com.example.appdrawer.ui.components.FolderAppPickerSheet
 import com.example.appdrawer.ui.components.FolderGridTile
@@ -88,8 +94,12 @@ import com.example.appdrawer.ui.components.NotificationBadgeStyle
 import com.example.appdrawer.ui.components.PickFolderSheet
 import com.example.appdrawer.ui.components.PixelSearchBar
 import com.example.appdrawer.ui.components.RenameFolderDialog
+import com.example.appdrawer.ui.components.gridDragDropGesture
+import com.example.appdrawer.ui.components.rememberGridDragDropState
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun AppDrawerScreen(
@@ -113,6 +123,82 @@ fun AppDrawerScreen(
     }
     val installedAppKeys = remember(state.allApps) {
         state.allApps.mapTo(HashSet(state.allApps.size)) { it.key }
+    }
+    val layoutSpec = rememberDrawerLayoutSpec(
+        baseColumns = state.settings.columns,
+        iconSizePercent = state.settings.iconSizePercent,
+    )
+    val displayedItems = if (state.isSearching) {
+        state.searchResults
+    } else {
+        state.drawerItems
+    }
+    val visibleSuggestions = remember(state.suggestedApps, layoutSpec.gridColumns) {
+        state.suggestedApps.take(layoutSpec.gridColumns)
+    }
+    val showSuggestedHeader = !state.isSearching && visibleSuggestions.isNotEmpty()
+    val headerOffset = if (showSuggestedHeader) 1 else 0
+    val hasDropTargetFolders = remember(displayedItems) {
+        displayedItems.any { it is DrawerItem.Folder }
+    }
+    var dropFeedbackMessage by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(dropFeedbackMessage) {
+        if (dropFeedbackMessage != null) {
+            delay(1800.milliseconds)
+            dropFeedbackMessage = null
+        }
+    }
+
+    val drawerDragDropState = rememberGridDragDropState(
+        lazyGridState = gridState,
+        headerItemCount = headerOffset,
+        itemCount = displayedItems.size,
+        edgeScrollZone = 80.dp,
+        maxScrollStep = 28.dp,
+        canDrag = { dataIdx ->
+            hasDropTargetFolders && displayedItems.getOrNull(dataIdx) is DrawerItem.App
+        },
+        canDropOnTarget = { fromIdx, targetIdx ->
+            val app = (displayedItems.getOrNull(fromIdx) as? DrawerItem.App)?.entry
+            val folder = (displayedItems.getOrNull(targetIdx) as? DrawerItem.Folder)?.folder
+            (app != null) && (folder != null) && (app.key !in folder.appKeys)
+        },
+        onDropOnTarget = { fromIdx, targetIdx ->
+            val app = (displayedItems.getOrNull(fromIdx) as? DrawerItem.App)?.entry
+            val folder = (displayedItems.getOrNull(targetIdx) as? DrawerItem.Folder)?.folder
+            if ((app != null) && (folder != null) && (app.key !in folder.appKeys)) {
+                focusManager.clearFocus()
+                viewModel.addOrMoveAppToFolder(
+                    appKey = app.key,
+                    targetFolderId = folder.id,
+                )
+                dropFeedbackMessage = "Added ${app.label} to ${folder.name}"
+            }
+        },
+        onLongPressWithoutDrag = { dataIdx ->
+            focusManager.clearFocus()
+            when (val item = displayedItems.getOrNull(dataIdx)) {
+                is DrawerItem.App -> viewModel.showDialog(
+                    DrawerDialog.AppOptions(
+                        app = item.entry,
+                        containingFolderId = null,
+                    ),
+                )
+
+                is DrawerItem.Folder -> viewModel.showDialog(
+                    DrawerDialog.FolderOptions(item.folder),
+                )
+
+                null -> Unit
+            }
+        },
+    )
+
+    LaunchedEffect(state.openFolderId, state.activeDialog) {
+        if ((state.openFolderId != null) || (state.activeDialog != null)) {
+            drawerDragDropState.onDragCancel()
+        }
     }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
@@ -181,6 +267,7 @@ fun AppDrawerScreen(
         val atTop = (gridState.firstVisibleItemIndex == 0) &&
             (gridState.firstVisibleItemScrollOffset == 0)
         return !isDismissing &&
+            !drawerDragDropState.isDragging &&
             state.openFolderId == null &&
             state.activeDialog == null &&
             atTop
@@ -236,6 +323,7 @@ fun AppDrawerScreen(
             when (event) {
                 Lifecycle.Event.ON_STOP -> {
                     settleJob?.cancel()
+                    drawerDragDropState.onDragCancel()
                     pullDownOffsetPx = 0f
                     isDismissing = false
                     scrolledGridDuringGesture = false
@@ -365,10 +453,6 @@ fun AppDrawerScreen(
 
     val pullProgress = (pullDownOffsetPx / dismissSlideTargetPx).coerceIn(0f, 1f)
     val topCornerRadius = (pullProgress * 36f).coerceAtMost(28f).dp
-    val layoutSpec = rememberDrawerLayoutSpec(
-        baseColumns = state.settings.columns,
-        iconSizePercent = state.settings.iconSizePercent,
-    )
     val themedPalette = if (state.settings.themedIcons) {
         ThemedIconPalette(
             backgroundColor = MaterialTheme.colorScheme.primaryContainer.toArgb(),
@@ -468,24 +552,19 @@ fun AppDrawerScreen(
                         CircularProgressIndicator()
                     }
                 } else {
-                    val displayedItems = if (state.isSearching) {
-                        state.searchResults
-                    } else {
-                        state.drawerItems
-                    }
                     val columns = layoutSpec.gridColumns
                     val iconSize = layoutSpec.iconSize
-                    val visibleSuggestions = remember(state.suggestedApps, columns) {
-                        state.suggestedApps.take(columns)
-                    }
-                    val showSuggestedHeader = !state.isSearching && visibleSuggestions.isNotEmpty()
-                    val headerOffset = if (showSuggestedHeader) 1 else 0
                     val iconShape = state.settings.iconShape
                     val notificationCounts = state.activeNotificationCounts
                     val showFastScroller =
                         !state.isSearching &&
                             (state.letterIndexMap.size >= 2) &&
                             layoutSpec.showFastScrollerOnHeight
+                    val hoveredFolder = (
+                        displayedItems.firstOrNull {
+                            it.itemKey == drawerDragDropState.hoveredDropTargetKey
+                        } as? DrawerItem.Folder
+                    )?.folder
 
                     Box(
                         modifier = Modifier
@@ -514,127 +593,154 @@ fun AppDrawerScreen(
                             } else {
                                 Modifier.fillMaxSize()
                             }
-                            LazyVerticalGrid(
-                                columns = GridCells.Fixed(columns),
-                                state = gridState,
-                                modifier = gridContainerModifier
-                                    .navigationBarsPadding(),
-                                contentPadding = PaddingValues(
-                                    start = layoutSpec.horizontalPadding,
-                                    end = if (showFastScroller) {
-                                        maxOf(layoutSpec.horizontalPadding, 28.dp)
-                                    } else {
-                                        layoutSpec.horizontalPadding
-                                    },
-                                    top = 4.dp,
-                                    bottom = 24.dp,
-                                ),
-                                horizontalArrangement = Arrangement.spacedBy(layoutSpec.gridItemSpacing),
-                                verticalArrangement = Arrangement.spacedBy(layoutSpec.gridItemSpacing),
+                            Box(
+                                modifier = gridContainerModifier.navigationBarsPadding(),
                             ) {
-                                if (showSuggestedHeader) {
-                                    item(
-                                        key = "suggested_apps_header",
-                                        span = { GridItemSpan(maxLineSpan) },
-                                    ) {
-                                        Column(modifier = Modifier.fillMaxWidth()) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(
-                                                    layoutSpec.gridItemSpacing,
-                                                ),
-                                            ) {
-                                                for (i in 0 until columns) {
-                                                    val app = visibleSuggestions.getOrNull(i)
-                                                    Box(modifier = Modifier.weight(1f)) {
-                                                        if (app != null) {
-                                                            AppGridTile(
-                                                                app = app,
-                                                                repository = viewModel.repository,
-                                                                iconSize = iconSize,
-                                                                iconShape = iconShape,
-                                                                notificationCount = notificationCounts[app.packageName] ?: 0,
-                                                                onClick = { launchAndClose(app) },
-                                                                onLongClick = {
-                                                                    focusManager.clearFocus()
-                                                                    viewModel.showDialog(
-                                                                        DrawerDialog.AppOptions(
-                                                                            app = app,
-                                                                            containingFolderId = null,
-                                                                        ),
-                                                                    )
-                                                                },
-                                                            )
+                                LazyVerticalGrid(
+                                    columns = GridCells.Fixed(columns),
+                                    state = gridState,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .gridDragDropGesture(drawerDragDropState),
+                                    contentPadding = PaddingValues(
+                                        start = layoutSpec.horizontalPadding,
+                                        end = if (showFastScroller) {
+                                            maxOf(layoutSpec.horizontalPadding, 28.dp)
+                                        } else {
+                                            layoutSpec.horizontalPadding
+                                        },
+                                        top = 4.dp,
+                                        bottom = 24.dp,
+                                    ),
+                                    horizontalArrangement = Arrangement.spacedBy(layoutSpec.gridItemSpacing),
+                                    verticalArrangement = Arrangement.spacedBy(layoutSpec.gridItemSpacing),
+                                ) {
+                                    if (showSuggestedHeader) {
+                                        item(
+                                            key = "suggested_apps_header",
+                                            span = { GridItemSpan(maxLineSpan) },
+                                        ) {
+                                            Column(modifier = Modifier.fillMaxWidth()) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(
+                                                        layoutSpec.gridItemSpacing,
+                                                    ),
+                                                ) {
+                                                    for (i in 0 until columns) {
+                                                        val app = visibleSuggestions.getOrNull(i)
+                                                        Box(modifier = Modifier.weight(1f)) {
+                                                            if (app != null) {
+                                                                AppGridTile(
+                                                                    app = app,
+                                                                    repository = viewModel.repository,
+                                                                    iconSize = iconSize,
+                                                                    iconShape = iconShape,
+                                                                    notificationCount = notificationCounts[app.packageName] ?: 0,
+                                                                    onClick = { launchAndClose(app) },
+                                                                    onLongClick = {
+                                                                        focusManager.clearFocus()
+                                                                        viewModel.showDialog(
+                                                                            DrawerDialog.AppOptions(
+                                                                                app = app,
+                                                                                containingFolderId = null,
+                                                                            ),
+                                                                        )
+                                                                    },
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
+                                                HorizontalDivider(
+                                                    modifier = Modifier.padding(
+                                                        horizontal = 12.dp,
+                                                        vertical = 6.dp,
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(
+                                                        alpha = 0.5f,
+                                                    ),
+                                                )
                                             }
-                                            HorizontalDivider(
-                                                modifier = Modifier.padding(
-                                                    horizontal = 12.dp,
-                                                    vertical = 6.dp,
-                                                ),
-                                                color = MaterialTheme.colorScheme.outlineVariant.copy(
-                                                    alpha = 0.5f,
-                                                ),
-                                            )
+                                        }
+                                    }
+
+                                    items(
+                                        items = displayedItems,
+                                        key = { it.itemKey },
+                                    ) { item ->
+                                        val tileModifier = Modifier.animateItem()
+
+                                        when (item) {
+                                            is DrawerItem.App -> {
+                                                val isBeingDragged =
+                                                    drawerDragDropState.draggingKey == item.itemKey
+                                                AppGridTile(
+                                                    app = item.entry,
+                                                    repository = viewModel.repository,
+                                                    iconSize = iconSize,
+                                                    iconShape = iconShape,
+                                                    notificationCount = notificationCounts[item.entry.packageName] ?: 0,
+                                                    onClick = {
+                                                        if (!drawerDragDropState.isDragging) {
+                                                            launchAndClose(item.entry)
+                                                        }
+                                                    },
+                                                    onLongClick = null,
+                                                    modifier = tileModifier
+                                                        .alpha(if (isBeingDragged) 0f else 1f),
+                                                )
+                                            }
+
+                                            is DrawerItem.Folder -> {
+                                                val folderNotificationCount = item.apps
+                                                    .asSequence()
+                                                    .map { it.packageName }
+                                                    .distinct()
+                                                    .sumOf { notificationCounts[it] ?: 0 }
+                                                val isDropTarget =
+                                                    drawerDragDropState.hoveredDropTargetKey == item.itemKey
+                                                FolderGridTile(
+                                                    folderItem = item,
+                                                    repository = viewModel.repository,
+                                                    iconSize = iconSize,
+                                                    iconShape = iconShape,
+                                                    notificationCount = folderNotificationCount,
+                                                    isDropTarget = isDropTarget,
+                                                    onClick = {
+                                                        if (!drawerDragDropState.isDragging) {
+                                                            focusManager.clearFocus()
+                                                            viewModel.openFolder(item.folder.id)
+                                                        }
+                                                    },
+                                                    onLongClick = null,
+                                                    modifier = tileModifier,
+                                                )
+                                            }
                                         }
                                     }
                                 }
 
-                                items(
-                                    items = displayedItems,
-                                    key = { it.itemKey },
-                                ) { item ->
-                                    val tileModifier = Modifier.animateItem()
-
-                                    when (item) {
-                                        is DrawerItem.App -> {
-                                            AppGridTile(
-                                                app = item.entry,
-                                                repository = viewModel.repository,
-                                                iconSize = iconSize,
-                                                iconShape = iconShape,
-                                                notificationCount = notificationCounts[item.entry.packageName] ?: 0,
-                                                onClick = { launchAndClose(item.entry) },
-                                                onLongClick = {
-                                                    focusManager.clearFocus()
-                                                    viewModel.showDialog(
-                                                        DrawerDialog.AppOptions(
-                                                            app = item.entry,
-                                                            containingFolderId = null,
-                                                        ),
-                                                    )
-                                                },
-                                                modifier = tileModifier,
-                                            )
-                                        }
-
-                                        is DrawerItem.Folder -> {
-                                            val folderNotificationCount = item.apps
-                                                .asSequence()
-                                                .map { it.packageName }
-                                                .distinct()
-                                                .sumOf { notificationCounts[it] ?: 0 }
-                                            FolderGridTile(
-                                                folderItem = item,
-                                                repository = viewModel.repository,
-                                                iconSize = iconSize,
-                                                iconShape = iconShape,
-                                                notificationCount = folderNotificationCount,
-                                                onClick = {
-                                                    focusManager.clearFocus()
-                                                    viewModel.openFolder(item.folder.id)
-                                                },
-                                                onLongClick = {
-                                                    focusManager.clearFocus()
-                                                    viewModel.showDialog(
-                                                        DrawerDialog.FolderOptions(item.folder),
-                                                    )
-                                                },
-                                                modifier = tileModifier,
-                                            )
-                                        }
+                                val draggedApp = (
+                                    displayedItems.firstOrNull {
+                                        it.itemKey == drawerDragDropState.draggingKey
+                                    } as? DrawerItem.App
+                                )?.entry
+                                if (draggedApp != null) {
+                                    DragOverlayItem(
+                                        dragDropState = drawerDragDropState,
+                                        isOverDropTarget = hoveredFolder != null,
+                                    ) {
+                                        AppGridTile(
+                                            app = draggedApp,
+                                            repository = viewModel.repository,
+                                            iconSize = iconSize,
+                                            iconShape = iconShape,
+                                            notificationCount = notificationCounts[draggedApp.packageName] ?: 0,
+                                            badgeBorderColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                            onClick = null,
+                                            onLongClick = null,
+                                        )
                                     }
                                 }
                             }
@@ -656,11 +762,35 @@ fun AppDrawerScreen(
                                     .padding(end = 2.dp),
                             )
                         }
+
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = hoveredFolder != null,
+                            enter = fadeIn(tween(120)),
+                            exit = fadeOut(tween(150)),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(horizontal = 24.dp, vertical = 16.dp),
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shadowElevation = 6.dp,
+                            ) {
+                                Text(
+                                    text = hoveredFolder?.let { "Drop to add to ${it.name}" }.orEmpty(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
 
-            // Pixel-style open folder overlay with drag-and-drop app reordering
+            // Pixel-style open folder overlay with drag-and-drop reordering and drag-out removal
             FolderOverlay(
                 folderItem = state.openFolderItem,
                 repository = viewModel.repository,
@@ -681,6 +811,10 @@ fun AppDrawerScreen(
                     )
                 },
                 onReorderApps = viewModel::reorderFolderApps,
+                onRemoveAppFromFolder = { app, folderId, folderName ->
+                    viewModel.removeAppFromFolder(app.key, folderId)
+                    dropFeedbackMessage = "Removed ${app.label} from $folderName"
+                },
                 onSortAlphabetically = viewModel::sortFolderAppsAlphabetically,
                 onRenameFolder = viewModel::renameFolder,
                 onEditAppsClick = { folderId ->
@@ -688,6 +822,30 @@ fun AppDrawerScreen(
                 },
                 onDeleteFolderClick = viewModel::deleteFolder,
             )
+
+            androidx.compose.animation.AnimatedVisibility(
+                visible = dropFeedbackMessage != null,
+                enter = fadeIn(tween(120)),
+                exit = fadeOut(tween(150)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.inverseSurface,
+                    shadowElevation = 6.dp,
+                ) {
+                    Text(
+                        text = dropFeedbackMessage.orEmpty(),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    )
+                }
+            }
         }
     }
 

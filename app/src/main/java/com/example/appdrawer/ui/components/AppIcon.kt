@@ -1,5 +1,8 @@
 package com.example.appdrawer.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -311,9 +314,19 @@ fun FolderGridTile(
     iconShape: IconShape = IconShape.CIRCLE,
     notificationCount: Int = 0,
     badgeBorderColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    isDropTarget: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val badgeStyle = LocalNotificationBadgeStyle.current
+    val dropScale by animateFloatAsState(
+        targetValue = if (isDropTarget) 1.14f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "folderDropScale",
+    )
+    val highlightShape = remember(iconShape) { iconShape.toComposeShape() }
     val interactionModifier = when {
         (onClick != null) && (onLongClick != null) -> Modifier.combinedClickable(
             onClick = onClick,
@@ -330,16 +343,36 @@ fun FolderGridTile(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (isDropTarget) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                } else {
+                    Color.Transparent
+                },
+            )
             .then(interactionModifier)
             .padding(horizontal = 2.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(modifier = Modifier.size(iconSize)) {
+        Box(
+            modifier = Modifier
+                .size(iconSize)
+                .scale(dropScale),
+        ) {
             FolderPreviewIcon(
                 apps = folderItem.apps,
                 repository = repository,
                 size = iconSize,
                 iconShape = iconShape,
+                modifier = if (isDropTarget) {
+                    Modifier.border(
+                        width = 2.5.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = highlightShape,
+                    )
+                } else {
+                    Modifier
+                },
             )
             if (notificationCount > 0) {
                 val badgeOffsetX = if (badgeStyle.showCount) 4.dp else 1.dp
@@ -361,8 +394,13 @@ fun FolderGridTile(
             style = MaterialTheme.typography.bodySmall.copy(
                 fontSize = 12.sp,
                 lineHeight = 15.sp,
+                fontWeight = if (isDropTarget) FontWeight.SemiBold else FontWeight.Normal,
             ),
-            color = MaterialTheme.colorScheme.onSurface,
+            color = if (isDropTarget) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,

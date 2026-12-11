@@ -2,6 +2,7 @@ package com.example.appdrawer.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,8 +55,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -80,6 +89,7 @@ fun FolderOverlay(
     onAppClick: (AppEntry) -> Unit,
     onAppLongClick: (AppEntry, folderId: String) -> Unit,
     onReorderApps: (folderId: String, fromIndex: Int, toIndex: Int) -> Unit,
+    onRemoveAppFromFolder: (app: AppEntry, folderId: String, folderName: String) -> Unit,
     onSortAlphabetically: (folderId: String) -> Unit,
     onRenameFolder: (folderId: String, newName: String) -> Unit,
     onEditAppsClick: (folderId: String) -> Unit,
@@ -100,18 +110,74 @@ fun FolderOverlay(
         enter = fadeIn(tween(180)),
         exit = fadeOut(tween(150)),
     ) {
+        val active = displayedFolder ?: return@AnimatedVisibility
+        val density = LocalDensity.current
+        val outsideMarginPx = with(density) { 12.dp.toPx() }
+        var overlayTopLeftInWindow by remember { mutableStateOf(Offset.Zero) }
+        var folderCardBoundsInWindow by remember { mutableStateOf(Rect.Zero) }
+        var gridTopLeftInWindow by remember { mutableStateOf(Offset.Zero) }
+
+        val folderGridState = rememberLazyGridState()
+        val dragDropState = rememberGridDragDropState(
+            lazyGridState = folderGridState,
+            headerItemCount = 0,
+            itemCount = active.apps.size,
+            canDrag = { active.apps.isNotEmpty() },
+            onMove = { from, to ->
+                if (active.apps.size > 1) {
+                    onReorderApps(active.folder.id, from, to)
+                }
+            },
+            isPointerOutside = { pointerInGrid ->
+                if (folderCardBoundsInWindow.isEmpty) {
+                    false
+                } else {
+                    val pointerInWindow = gridTopLeftInWindow + pointerInGrid
+                    !folderCardBoundsInWindow.inflate(outsideMarginPx).contains(pointerInWindow)
+                }
+            },
+            onDropOutside = { index ->
+                active.apps.getOrNull(index)?.let { app ->
+                    onRemoveAppFromFolder(app, active.folder.id, active.folder.name)
+                }
+            },
+            onLongPressWithoutDrag = { index ->
+                active.apps.getOrNull(index)?.let { app ->
+                    onAppLongClick(app, active.folder.id)
+                }
+            },
+        )
+
+        LaunchedEffect(folderItem?.folder?.id) {
+            if (folderItem == null) {
+                dragDropState.onDragCancel()
+            }
+        }
+
+        val cardAlpha by animateFloatAsState(
+            targetValue = if (dragDropState.isDraggedOutside) 0.72f else 1f,
+            animationSpec = tween(durationMillis = 120),
+            label = "folderCardDragOutAlpha",
+        )
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { coords ->
+                    overlayTopLeftInWindow = coords.positionInWindow()
+                }
                 .background(Color.Black.copy(alpha = 0.48f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = onDismiss,
+                    onClick = {
+                        if (!dragDropState.isDragging) {
+                            onDismiss()
+                        }
+                    },
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            val active = displayedFolder ?: return@Box
             var isEditingName by rememberSaveable(active.folder.id) { mutableStateOf(false) }
             val nameState = rememberTextFieldState(initialText = active.folder.name)
             val focusRequester = remember { FocusRequester() }
@@ -147,6 +213,10 @@ fun FolderOverlay(
                         .padding(horizontal = 24.dp)
                         .widthIn(max = cardMaxWidth)
                         .fillMaxWidth()
+                        .alpha(cardAlpha)
+                        .onGloballyPositioned { coords ->
+                            folderCardBoundsInWindow = coords.boundsInWindow()
+                        }
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -278,22 +348,6 @@ fun FolderOverlay(
                                 }
                             }
                         } else {
-                            val folderGridState = rememberLazyGridState()
-                            val dragDropState = rememberGridDragDropState(
-                                lazyGridState = folderGridState,
-                                headerItemCount = 0,
-                                itemCount = active.apps.size,
-                                canDrag = { active.apps.size > 1 },
-                                onMove = { from, to ->
-                                    onReorderApps(active.folder.id, from, to)
-                                },
-                                onLongPressWithoutDrag = { index ->
-                                    active.apps.getOrNull(index)?.let { app ->
-                                        onAppLongClick(app, active.folder.id)
-                                    }
-                                },
-                            )
-
                             val singleColWidth = if (isUnfoldedOrLarge) 108.dp else 96.dp
                             val twoColWidth = if (isUnfoldedOrLarge) 216.dp else 192.dp
                             val gridBoxModifier = when (gridColumns) {
@@ -321,6 +375,9 @@ fun FolderOverlay(
                                     state = folderGridState,
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .onGloballyPositioned { coords ->
+                                            gridTopLeftInWindow = coords.positionInWindow()
+                                        }
                                         .gridDragDropGesture(dragDropState),
                                     contentPadding = PaddingValues(vertical = 4.dp),
                                     horizontalArrangement = Arrangement.spacedBy(
@@ -354,27 +411,56 @@ fun FolderOverlay(
                                         )
                                     }
                                 }
-
-                                val draggedApp = active.apps.firstOrNull {
-                                    it.key == dragDropState.draggingKey
-                                }
-                                if (draggedApp != null) {
-                                    DragOverlayItem(dragDropState = dragDropState) {
-                                        AppGridTile(
-                                            app = draggedApp,
-                                            repository = repository,
-                                            iconSize = iconSize,
-                                            iconShape = iconShape,
-                                            notificationCount = notificationCounts[draggedApp.packageName] ?: 0,
-                                            badgeBorderColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                            onClick = null,
-                                            onLongClick = null,
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
+                }
+            }
+
+            // Render floating dragged app above the folder card so it can smoothly move outside
+            val draggedApp = active.apps.firstOrNull {
+                it.key == dragDropState.draggingKey
+            }
+            if (draggedApp != null) {
+                DragOverlayItem(
+                    dragDropState = dragDropState,
+                    modifier = Modifier.align(Alignment.TopStart),
+                    originOffset = gridTopLeftInWindow - overlayTopLeftInWindow,
+                ) {
+                    AppGridTile(
+                        app = draggedApp,
+                        repository = repository,
+                        iconSize = iconSize,
+                        iconShape = iconShape,
+                        notificationCount = notificationCounts[draggedApp.packageName] ?: 0,
+                        badgeBorderColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        onClick = null,
+                        onLongClick = null,
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = dragDropState.isDraggedOutside,
+                enter = fadeIn(tween(120)),
+                exit = fadeOut(tween(150)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 24.dp, vertical = 20.dp),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shadowElevation = 6.dp,
+                ) {
+                    Text(
+                        text = "Drop to remove from ${active.folder.name}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    )
                 }
             }
         }

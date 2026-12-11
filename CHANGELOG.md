@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Drag-and-drop apps into & out of folders**: long-press and drag any app from the main drawer grid (or search results) onto a folder tile with edge auto-scrolling, animated folder drop-target highlighting, and a confirmation pill; or drag any app outside an open folder card to remove it back to the main drawer (while keeping drag-inside-folder reordering and long-press-without-drag options sheets).
 - **Icon size** fine-tuning slider (`80%–120%` with live `%` and `dp` readout plus one-tap **Reset** to Pixel default) in Drawer Settings, persisted locally and included in JSON backups.
 - **Notification Count & Dot Color** options in Drawer Settings: toggle **Show notification count** to display unread counts (`1`–`99+`, including summed counts on folders) inside notification badges, and choose from 8 badge colors (`Theme`, `Red`, `Orange`, `Yellow`, `Green`, `Blue`, `Purple`, `Pink`) with a live badge preview (also persisted in JSON backups).
 - **Export / Import Backup (JSON)** in Drawer Settings using Android's Storage Access Framework (no storage permissions required), allowing users to save and restore folders, hidden apps, drawer settings, and suggested app history with schema validation, single-folder deduplication, and a pre-import preview confirmation dialog.
