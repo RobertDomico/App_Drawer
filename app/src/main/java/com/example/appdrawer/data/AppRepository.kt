@@ -53,6 +53,7 @@ class AppRepository(private val context: Context) {
         }
 
         val seenKeys = HashSet<String>(resolveInfos.size)
+        val installTimeByPackage = HashMap<String, Long>(resolveInfos.size)
         val apps = ArrayList<AppEntry>(resolveInfos.size)
 
         for (info in resolveInfos) {
@@ -66,6 +67,20 @@ class AppRepository(private val context: Context) {
             val label = info.loadLabel(packageManager).toString().trim()
                 .takeIf { it.isNotEmpty() }
                 ?: pkg
+            val isSystemApp =
+                (activityInfo.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            val firstInstallTime = if (isSystemApp) {
+                0L
+            } else {
+                installTimeByPackage.getOrPut(pkg) {
+                    runCatching {
+                        packageManager.getPackageInfo(
+                            pkg,
+                            PackageManager.PackageInfoFlags.of(0),
+                        ).firstInstallTime
+                    }.getOrDefault(0L)
+                }
+            }
 
             apps.add(
                 AppEntry(
@@ -73,6 +88,8 @@ class AppRepository(private val context: Context) {
                     packageName = pkg,
                     activityName = activityName,
                     label = label,
+                    firstInstallTime = firstInstallTime,
+                    isSystemApp = isSystemApp,
                 ),
             )
         }

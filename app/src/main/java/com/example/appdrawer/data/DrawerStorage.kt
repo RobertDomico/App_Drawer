@@ -71,6 +71,7 @@ class DrawerStorage(context: Context) {
             val alwaysOpenKeyboard = obj.optBoolean("alwaysOpenKeyboard", false)
             val hideAppsInFolders = obj.optBoolean("hideAppsInFolders", true)
             val showSuggestions = obj.optBoolean("showSuggestions", true)
+            val showNewAppBadge = obj.optBoolean("showNewAppBadge", true)
             val showNotificationDots = obj.optBoolean("showNotificationDots", true)
             val showNotificationCount = obj.optBoolean("showNotificationCount", false)
             val badgeColorName = obj.optString(
@@ -89,6 +90,7 @@ class DrawerStorage(context: Context) {
                 alwaysOpenKeyboard = alwaysOpenKeyboard,
                 hideAppsInFolders = hideAppsInFolders,
                 showSuggestions = showSuggestions,
+                showNewAppBadge = showNewAppBadge,
                 showNotificationDots = showNotificationDots,
                 showNotificationCount = showNotificationCount,
                 notificationBadgeColor = notificationBadgeColor,
@@ -106,6 +108,7 @@ class DrawerStorage(context: Context) {
             put("alwaysOpenKeyboard", settings.alwaysOpenKeyboard)
             put("hideAppsInFolders", settings.hideAppsInFolders)
             put("showSuggestions", settings.showSuggestions)
+            put("showNewAppBadge", settings.showNewAppBadge)
             put("showNotificationDots", settings.showNotificationDots)
             put("showNotificationCount", settings.showNotificationCount)
             put("notificationBadgeColor", settings.notificationBadgeColor.name)

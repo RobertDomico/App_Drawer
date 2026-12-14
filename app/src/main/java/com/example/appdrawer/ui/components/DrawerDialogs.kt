@@ -1026,6 +1026,15 @@ fun DrawerSettingsSheet(
                 },
             )
 
+            SettingsSwitchRow(
+                title = "New app indicator",
+                subtitle = "Show a NEW badge on apps installed in the last 7 days",
+                checked = settings.showNewAppBadge,
+                onCheckedChange = { checked ->
+                    onUpdateSettings { it.copy(showNewAppBadge = checked) }
+                },
+            )
+
             if (hasNotificationAccess) {
                 SettingsSwitchRow(
                     title = "Notification dots",

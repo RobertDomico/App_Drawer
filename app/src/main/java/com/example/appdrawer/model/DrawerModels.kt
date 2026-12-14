@@ -8,6 +8,8 @@ data class AppEntry(
     val packageName: String,
     val activityName: String,
     val label: String,
+    val firstInstallTime: Long = 0L,
+    val isSystemApp: Boolean = false,
 ) {
     val sortLetter: Char
         get() = label.firstSortLetter()
@@ -49,6 +51,7 @@ data class DrawerSettings(
     val alwaysOpenKeyboard: Boolean = false,
     val hideAppsInFolders: Boolean = true,
     val showSuggestions: Boolean = true,
+    val showNewAppBadge: Boolean = true,
     val showNotificationDots: Boolean = true,
     val showNotificationCount: Boolean = false,
     val notificationBadgeColor: NotificationBadgeColor = NotificationBadgeColor.THEME,
@@ -88,6 +91,20 @@ sealed interface DrawerItem {
         override val displayLabel: String = folder.name
         override val sortLetter: Char = folder.sortLetter
     }
+}
+
+const val NEW_APP_WINDOW_MILLIS: Long = 7L * 24L * 60L * 60L * 1000L
+
+fun isRecentlyInstalledApp(
+    app: AppEntry,
+    launchRecord: LaunchRecord?,
+    nowMillis: Long,
+    windowMillis: Long = NEW_APP_WINDOW_MILLIS,
+): Boolean {
+    if (app.isSystemApp || (app.firstInstallTime <= 0L)) return false
+    val ageMillis = nowMillis - app.firstInstallTime
+    if ((ageMillis < 0L) || (ageMillis > windowMillis)) return false
+    return (launchRecord == null) || (launchRecord.lastLaunchedAt < app.firstInstallTime)
 }
 
 fun String.firstSortLetter(): Char {

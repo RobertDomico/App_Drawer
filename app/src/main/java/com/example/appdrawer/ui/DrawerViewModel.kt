@@ -16,6 +16,7 @@ import com.example.appdrawer.model.DrawerItem
 import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.FolderPlacement
 import com.example.appdrawer.model.LaunchRecord
+import com.example.appdrawer.model.isRecentlyInstalledApp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -53,7 +54,9 @@ data class DrawerUiState(
     val searchResults: List<DrawerItem> = emptyList(),
     val letterIndexMap: Map<Char, Int> = emptyMap(),
     val openFolderId: String? = null,
+    val openFolderInitiallyEditingName: Boolean = false,
     val activeDialog: DrawerDialog? = null,
+    val newAppKeys: Set<String> = emptySet(),
     val notificationCounts: Map<String, Int> = emptyMap(),
     val hasNotificationAccess: Boolean = false,
 ) {
@@ -177,7 +180,13 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onSearchQueryChange(query: String) {
         _uiState.update { state ->
-            recompute(state.copy(searchQuery = query, openFolderId = null))
+            recompute(
+                state.copy(
+                    searchQuery = query,
+                    openFolderId = null,
+                    openFolderInitiallyEditingName = false,
+                ),
+            )
         }
     }
 
@@ -200,6 +209,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
                 state.copy(
                     searchQuery = "",
                     openFolderId = null,
+                    openFolderInitiallyEditingName = false,
                     activeDialog = null,
                 ),
             )
@@ -233,11 +243,26 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun openFolder(folderId: String) {
-        _uiState.update { it.copy(openFolderId = folderId, activeDialog = null) }
+        _uiState.update {
+            it.copy(
+                openFolderId = folderId,
+                openFolderInitiallyEditingName = false,
+                activeDialog = null,
+            )
+        }
     }
 
     fun closeFolder() {
-        _uiState.update { it.copy(openFolderId = null) }
+        _uiState.update {
+            it.copy(
+                openFolderId = null,
+                openFolderInitiallyEditingName = false,
+            )
+        }
+    }
+
+    fun consumeInitialFolderNameEdit() {
+        _uiState.update { it.copy(openFolderInitiallyEditingName = false) }
     }
 
     fun showDialog(dialog: DrawerDialog) {
@@ -272,7 +297,11 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun createFolder(name: String, appKeys: List<String>) {
+    fun createFolder(
+        name: String,
+        appKeys: List<String>,
+        openImmediately: Boolean = false,
+    ) {
         val trimmed = name.trim().ifEmpty { "Folder" }
         val uniqueAppKeys = appKeys.distinct()
         val selectedSet = uniqueAppKeys.toHashSet()
@@ -294,6 +323,8 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             recompute(
                 state.copy(
                     folders = updatedFolders,
+                    openFolderId = if (openImmediately) newFolder.id else state.openFolderId,
+                    openFolderInitiallyEditingName = openImmediately,
                     activeDialog = null,
                 ),
             )
@@ -399,10 +430,13 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
         val updatedFolders = _uiState.value.folders.filterNot { it.id == folderId }
         persistFolders(updatedFolders)
         _uiState.update { state ->
+            val closedOpenFolder = state.openFolderId == folderId
             recompute(
                 state.copy(
                     folders = updatedFolders,
-                    openFolderId = if (state.openFolderId == folderId) null else state.openFolderId,
+                    openFolderId = if (closedOpenFolder) null else state.openFolderId,
+                    openFolderInitiallyEditingName =
+                        !closedOpenFolder && state.openFolderInitiallyEditingName,
                     activeDialog = null,
                 ),
             )
@@ -546,6 +580,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
                     hiddenAppKeys = backup.hiddenAppKeys,
                     settings = backup.settings,
                     openFolderId = null,
+                    openFolderInitiallyEditingName = false,
                     activeDialog = null,
                 ),
             )
@@ -650,11 +685,23 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             matchingApps + matchingFolders
         }
 
+        val nowMillis = System.currentTimeMillis()
+        val newAppKeys = if (state.settings.showNewAppBadge) {
+            visibleApps
+                .asSequence()
+                .filter { app -> isRecentlyInstalledApp(app, launchRecords[app.key], nowMillis) }
+                .map { it.key }
+                .toSet()
+        } else {
+            emptySet()
+        }
+
         return state.copy(
             suggestedApps = suggested,
             drawerItems = mainItems,
             searchResults = searchResults,
             letterIndexMap = letterMap,
+            newAppKeys = newAppKeys,
         )
     }
 

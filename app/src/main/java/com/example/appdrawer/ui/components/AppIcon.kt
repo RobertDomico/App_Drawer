@@ -233,6 +233,33 @@ internal fun NotificationBadge(
 }
 
 @Composable
+private fun NewAppBadge(
+    borderColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .height(16.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .border(width = 1.5.dp, color = borderColor, shape = CircleShape)
+            .padding(horizontal = 5.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "NEW",
+            color = MaterialTheme.colorScheme.onTertiaryContainer,
+            fontSize = 8.sp,
+            lineHeight = 8.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.4.sp,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+@Composable
 fun AppGridTile(
     app: AppEntry,
     repository: AppRepository,
@@ -242,10 +269,29 @@ fun AppGridTile(
     iconSize: Dp = 52.dp,
     iconShape: IconShape = IconShape.CIRCLE,
     notificationCount: Int = 0,
+    isNew: Boolean = false,
     badgeBorderColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    isDropTarget: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val badgeStyle = LocalNotificationBadgeStyle.current
+    val dropScale by animateFloatAsState(
+        targetValue = if (isDropTarget) 1.14f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "appDropScale",
+    )
+    val innerIconScale by animateFloatAsState(
+        targetValue = if (isDropTarget) 0.74f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "appDropInnerScale",
+    )
+    val highlightShape = remember(iconShape) { iconShape.toComposeShape() }
     val interactionModifier = when {
         (onClick != null) && (onLongClick != null) -> Modifier.combinedClickable(
             onClick = onClick,
@@ -262,17 +308,50 @@ fun AppGridTile(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
+            .background(
+                if (isDropTarget) {
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                } else {
+                    Color.Transparent
+                },
+            )
             .then(interactionModifier)
             .padding(horizontal = 2.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(modifier = Modifier.size(iconSize)) {
-            AppIconImage(
-                app = app,
-                repository = repository,
-                size = iconSize,
-                iconShape = iconShape,
-            )
+        Box(
+            modifier = Modifier
+                .size(iconSize)
+                .scale(dropScale),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(iconSize)
+                    .then(
+                        if (isDropTarget) {
+                            Modifier
+                                .clip(highlightShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                .border(
+                                    width = 2.5.dp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = highlightShape,
+                                )
+                        } else {
+                            Modifier
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                AppIconImage(
+                    app = app,
+                    repository = repository,
+                    size = iconSize,
+                    iconShape = iconShape,
+                    modifier = Modifier.scale(innerIconScale),
+                )
+            }
             if (notificationCount > 0) {
                 val badgeOffsetX = if (badgeStyle.showCount) 4.dp else 1.dp
                 val badgeOffsetY = if (badgeStyle.showCount) (-3).dp else (-1).dp
@@ -286,6 +365,14 @@ fun AppGridTile(
                         .offset(x = badgeOffsetX, y = badgeOffsetY),
                 )
             }
+            if (isNew) {
+                NewAppBadge(
+                    borderColor = badgeBorderColor,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .offset(y = 4.dp),
+                )
+            }
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
@@ -293,8 +380,13 @@ fun AppGridTile(
             style = MaterialTheme.typography.bodySmall.copy(
                 fontSize = 12.sp,
                 lineHeight = 15.sp,
+                fontWeight = if (isDropTarget) FontWeight.SemiBold else FontWeight.Normal,
             ),
-            color = MaterialTheme.colorScheme.onSurface,
+            color = if (isDropTarget) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,

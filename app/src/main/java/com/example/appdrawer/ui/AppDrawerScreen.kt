@@ -138,8 +138,17 @@ fun AppDrawerScreen(
     }
     val showSuggestedHeader = !state.isSearching && visibleSuggestions.isNotEmpty()
     val headerOffset = if (showSuggestedHeader) 1 else 0
-    val hasDropTargetFolders = remember(displayedItems) {
-        displayedItems.any { it is DrawerItem.Folder }
+    val canDragApps = remember(displayedItems) {
+        var appCount = 0
+        var hasFolder = false
+        for (item in displayedItems) {
+            when (item) {
+                is DrawerItem.App -> appCount++
+                is DrawerItem.Folder -> hasFolder = true
+            }
+            if (hasFolder || (appCount >= 2)) break
+        }
+        hasFolder || (appCount >= 2)
     }
     var dropFeedbackMessage by remember { mutableStateOf<String?>(null) }
 
@@ -157,23 +166,48 @@ fun AppDrawerScreen(
         edgeScrollZone = 80.dp,
         maxScrollStep = 28.dp,
         canDrag = { dataIdx ->
-            hasDropTargetFolders && displayedItems.getOrNull(dataIdx) is DrawerItem.App
+            canDragApps && (displayedItems.getOrNull(dataIdx) is DrawerItem.App)
         },
         canDropOnTarget = { fromIdx, targetIdx ->
-            val app = (displayedItems.getOrNull(fromIdx) as? DrawerItem.App)?.entry
-            val folder = (displayedItems.getOrNull(targetIdx) as? DrawerItem.Folder)?.folder
-            (app != null) && (folder != null) && (app.key !in folder.appKeys)
+            val draggedApp = (displayedItems.getOrNull(fromIdx) as? DrawerItem.App)?.entry
+            val target = displayedItems.getOrNull(targetIdx)
+            when {
+                draggedApp == null -> false
+                target is DrawerItem.Folder -> draggedApp.key !in target.folder.appKeys
+                target is DrawerItem.App -> target.entry.key != draggedApp.key
+                else -> false
+            }
         },
         onDropOnTarget = { fromIdx, targetIdx ->
-            val app = (displayedItems.getOrNull(fromIdx) as? DrawerItem.App)?.entry
-            val folder = (displayedItems.getOrNull(targetIdx) as? DrawerItem.Folder)?.folder
-            if ((app != null) && (folder != null) && (app.key !in folder.appKeys)) {
-                focusManager.clearFocus()
-                viewModel.addOrMoveAppToFolder(
-                    appKey = app.key,
-                    targetFolderId = folder.id,
-                )
-                dropFeedbackMessage = "Added ${app.label} to ${folder.name}"
+            val draggedApp = (displayedItems.getOrNull(fromIdx) as? DrawerItem.App)?.entry
+            if (draggedApp != null) {
+                when (val target = displayedItems.getOrNull(targetIdx)) {
+                    is DrawerItem.Folder -> {
+                        if (draggedApp.key !in target.folder.appKeys) {
+                            focusManager.clearFocus()
+                            viewModel.addOrMoveAppToFolder(
+                                appKey = draggedApp.key,
+                                targetFolderId = target.folder.id,
+                            )
+                            dropFeedbackMessage = "Added ${draggedApp.label} to ${target.folder.name}"
+                        }
+                    }
+
+                    is DrawerItem.App -> {
+                        if (target.entry.key != draggedApp.key) {
+                            focusManager.clearFocus()
+                            viewModel.createFolder(
+                                name = "Folder",
+                                appKeys = listOf(target.entry.key, draggedApp.key),
+                                openImmediately = true,
+                            )
+                            dropFeedbackMessage =
+                                "Created folder with ${target.entry.label} & ${draggedApp.label}"
+                        }
+                    }
+
+                    null -> Unit
+                }
             }
         },
         onLongPressWithoutDrag = { dataIdx ->
@@ -560,11 +594,9 @@ fun AppDrawerScreen(
                         !state.isSearching &&
                             (state.letterIndexMap.size >= 2) &&
                             layoutSpec.showFastScrollerOnHeight
-                    val hoveredFolder = (
-                        displayedItems.firstOrNull {
-                            it.itemKey == drawerDragDropState.hoveredDropTargetKey
-                        } as? DrawerItem.Folder
-                    )?.folder
+                    val hoveredTarget = displayedItems.firstOrNull {
+                        it.itemKey == drawerDragDropState.hoveredDropTargetKey
+                    }
 
                     Box(
                         modifier = Modifier
@@ -637,6 +669,7 @@ fun AppDrawerScreen(
                                                                     iconSize = iconSize,
                                                                     iconShape = iconShape,
                                                                     notificationCount = notificationCounts[app.packageName] ?: 0,
+                                                                    isNew = app.key in state.newAppKeys,
                                                                     onClick = { launchAndClose(app) },
                                                                     onLongClick = {
                                                                         focusManager.clearFocus()
@@ -675,12 +708,16 @@ fun AppDrawerScreen(
                                             is DrawerItem.App -> {
                                                 val isBeingDragged =
                                                     drawerDragDropState.draggingKey == item.itemKey
+                                                val isDropTarget =
+                                                    drawerDragDropState.hoveredDropTargetKey == item.itemKey
                                                 AppGridTile(
                                                     app = item.entry,
                                                     repository = viewModel.repository,
                                                     iconSize = iconSize,
                                                     iconShape = iconShape,
                                                     notificationCount = notificationCounts[item.entry.packageName] ?: 0,
+                                                    isNew = item.entry.key in state.newAppKeys,
+                                                    isDropTarget = isDropTarget,
                                                     onClick = {
                                                         if (!drawerDragDropState.isDragging) {
                                                             launchAndClose(item.entry)
@@ -729,7 +766,7 @@ fun AppDrawerScreen(
                                 if (draggedApp != null) {
                                     DragOverlayItem(
                                         dragDropState = drawerDragDropState,
-                                        isOverDropTarget = hoveredFolder != null,
+                                        isOverDropTarget = hoveredTarget != null,
                                     ) {
                                         AppGridTile(
                                             app = draggedApp,
@@ -737,6 +774,7 @@ fun AppDrawerScreen(
                                             iconSize = iconSize,
                                             iconShape = iconShape,
                                             notificationCount = notificationCounts[draggedApp.packageName] ?: 0,
+                                            isNew = draggedApp.key in state.newAppKeys,
                                             badgeBorderColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                                             onClick = null,
                                             onLongClick = null,
@@ -763,8 +801,13 @@ fun AppDrawerScreen(
                             )
                         }
 
+                        val hoverPromptText = when (hoveredTarget) {
+                            is DrawerItem.Folder -> "Drop to add to ${hoveredTarget.folder.name}"
+                            is DrawerItem.App -> "Drop to create folder with ${hoveredTarget.entry.label}"
+                            null -> null
+                        }
                         androidx.compose.animation.AnimatedVisibility(
-                            visible = hoveredFolder != null,
+                            visible = hoverPromptText != null,
                             enter = fadeIn(tween(120)),
                             exit = fadeOut(tween(150)),
                             modifier = Modifier
@@ -778,7 +821,7 @@ fun AppDrawerScreen(
                                 shadowElevation = 6.dp,
                             ) {
                                 Text(
-                                    text = hoveredFolder?.let { "Drop to add to ${it.name}" }.orEmpty(),
+                                    text = hoverPromptText.orEmpty(),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -796,10 +839,13 @@ fun AppDrawerScreen(
                 repository = viewModel.repository,
                 iconShape = state.settings.iconShape,
                 notificationCounts = state.activeNotificationCounts,
+                newAppKeys = state.newAppKeys,
                 maxColumns = layoutSpec.folderMaxColumns,
                 maxGridHeight = layoutSpec.folderMaxGridHeight,
                 iconSize = layoutSpec.folderIconSize,
                 isUnfoldedOrLarge = layoutSpec.isUnfoldedOrLarge,
+                initiallyEditingName = state.openFolderInitiallyEditingName,
+                onConsumeInitialNameEdit = viewModel::consumeInitialFolderNameEdit,
                 onDismiss = viewModel::closeFolder,
                 onAppClick = ::launchAndClose,
                 onAppLongClick = { app, folderId ->

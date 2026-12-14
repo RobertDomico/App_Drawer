@@ -36,6 +36,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.selectAll
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -81,10 +82,13 @@ fun FolderOverlay(
     repository: AppRepository,
     iconShape: IconShape,
     notificationCounts: Map<String, Int>,
+    newAppKeys: Set<String> = emptySet(),
     maxColumns: Int = 4,
     maxGridHeight: Dp = 420.dp,
     iconSize: Dp = 50.dp,
     isUnfoldedOrLarge: Boolean = false,
+    initiallyEditingName: Boolean = false,
+    onConsumeInitialNameEdit: () -> Unit = {},
     onDismiss: () -> Unit,
     onAppClick: (AppEntry) -> Unit,
     onAppLongClick: (AppEntry, folderId: String) -> Unit,
@@ -160,6 +164,31 @@ fun FolderOverlay(
             label = "folderCardDragOutAlpha",
         )
 
+        var isEditingName by rememberSaveable(active.folder.id) { mutableStateOf(false) }
+        val nameState = rememberTextFieldState(initialText = active.folder.name)
+        val focusRequester = remember { FocusRequester() }
+
+        LaunchedEffect(active.folder.id, initiallyEditingName) {
+            if (initiallyEditingName) {
+                nameState.setTextAndPlaceCursorAtEnd(active.folder.name)
+                nameState.edit { selectAll() }
+                isEditingName = true
+                onConsumeInitialNameEdit()
+            }
+        }
+
+        LaunchedEffect(active.folder.id, active.folder.name) {
+            if (!isEditingName) {
+                nameState.setTextAndPlaceCursorAtEnd(active.folder.name)
+            }
+        }
+
+        LaunchedEffect(isEditingName) {
+            if (isEditingName) {
+                focusRequester.requestFocus()
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -172,27 +201,19 @@ fun FolderOverlay(
                     indication = null,
                     onClick = {
                         if (!dragDropState.isDragging) {
+                            if (isEditingName) {
+                                val draft = nameState.text.toString()
+                                if (draft.isNotBlank() && (draft.trim() != active.folder.name)) {
+                                    onRenameFolder(active.folder.id, draft)
+                                }
+                                isEditingName = false
+                            }
                             onDismiss()
                         }
                     },
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            var isEditingName by rememberSaveable(active.folder.id) { mutableStateOf(false) }
-            val nameState = rememberTextFieldState(initialText = active.folder.name)
-            val focusRequester = remember { FocusRequester() }
-
-            LaunchedEffect(active.folder.id, active.folder.name) {
-                if (!isEditingName) {
-                    nameState.setTextAndPlaceCursorAtEnd(active.folder.name)
-                }
-            }
-
-            LaunchedEffect(isEditingName) {
-                if (isEditingName) {
-                    focusRequester.requestFocus()
-                }
-            }
 
             val gridColumns = folderGridColumns(active.apps.size, maxColumns)
             val cardMaxWidth = when {
@@ -398,6 +419,7 @@ fun FolderOverlay(
                                             iconSize = iconSize,
                                             iconShape = iconShape,
                                             notificationCount = notificationCounts[app.packageName] ?: 0,
+                                            isNew = app.key in newAppKeys,
                                             badgeBorderColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                             onClick = {
                                                 if (!dragDropState.isDragging) {
@@ -433,6 +455,7 @@ fun FolderOverlay(
                         iconSize = iconSize,
                         iconShape = iconShape,
                         notificationCount = notificationCounts[draggedApp.packageName] ?: 0,
+                        isNew = draggedApp.key in newAppKeys,
                         badgeBorderColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         onClick = null,
                         onLongClick = null,

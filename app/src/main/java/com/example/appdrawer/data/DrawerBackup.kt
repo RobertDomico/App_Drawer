@@ -55,6 +55,7 @@ object DrawerBackupCodec {
                     put("alwaysOpenKeyboard", sanitizedSettings.alwaysOpenKeyboard)
                     put("hideAppsInFolders", sanitizedSettings.hideAppsInFolders)
                     put("showSuggestions", sanitizedSettings.showSuggestions)
+                    put("showNewAppBadge", sanitizedSettings.showNewAppBadge)
                     put("showNotificationDots", sanitizedSettings.showNotificationDots)
                     put("showNotificationCount", sanitizedSettings.showNotificationCount)
                     put("notificationBadgeColor", sanitizedSettings.notificationBadgeColor.name)
@@ -241,6 +242,7 @@ object DrawerBackupCodec {
             alwaysOpenKeyboard = obj.optBoolean("alwaysOpenKeyboard", defaults.alwaysOpenKeyboard),
             hideAppsInFolders = obj.optBoolean("hideAppsInFolders", defaults.hideAppsInFolders),
             showSuggestions = obj.optBoolean("showSuggestions", defaults.showSuggestions),
+            showNewAppBadge = obj.optBoolean("showNewAppBadge", defaults.showNewAppBadge),
             showNotificationDots = obj.optBoolean(
                 "showNotificationDots",
                 defaults.showNotificationDots,
