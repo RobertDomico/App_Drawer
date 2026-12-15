@@ -38,3 +38,7 @@ Thank you for your interest in contributing to **App Drawer**! This guide outlin
    ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
    ```
 4. Open a pull request against `master` and fill out the [Pull Request Template](.github/PULL_REQUEST_TEMPLATE.md). Include before/after screenshots or screen recordings for any UI changes.
+
+## License
+
+By contributing to **App Drawer**, you agree that your contributions will be licensed under the **GNU General Public License v3.0 (GPLv3)** — see [LICENSE](LICENSE) for details.

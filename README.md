@@ -6,7 +6,7 @@ A Pixel Launcher–inspired Android app drawer built with **Jetpack Compose** an
 ![Android](https://img.shields.io/badge/Android-API%2036%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-blue.svg)
+![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)
 
 ---
 
@@ -144,4 +144,6 @@ To report a security issue or learn more about the app's permission model, see [
 
 ## License
 
-This project is licensed under the MIT License — see [LICENSE](LICENSE) for details.
+Copyright (c) 2026 Robert Domico.
+
+This project is licensed under the **GNU General Public License v3.0 (GPLv3)** — see [LICENSE](LICENSE) for details.

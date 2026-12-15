@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Relicensed the project from MIT to **GNU General Public License v3.0 (GPLv3)**.
+
 ## [1.0.0] - 2026-12-15
 
 ### Added
