@@ -2,10 +2,25 @@
 
 A Pixel Launcher–inspired Android app drawer built with **Jetpack Compose** and **Material 3**, adding full folder organization, customizable Pixel icon shapes, hidden apps, and swipe-down-to-close navigation.
 
+[![Latest Release](https://img.shields.io/github/v/release/RobertDomico/App_Drawer?label=Download%20APK&color=3DDC84)](https://github.com/RobertDomico/App_Drawer/releases/latest)
 ![Android](https://img.shields.io/badge/Android-API%2036%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-blue.svg)
+
+---
+
+## Download
+
+Requires **Android 16 (API 36) or higher**.
+
+- **Latest release (recommended):** [Download from GitHub Releases](https://github.com/RobertDomico/App_Drawer/releases/latest)
+- **Direct APK (v1.0.0):** [AppDrawer-v1.0.0.apk](https://github.com/RobertDomico/App_Drawer/releases/download/v1.0.0/AppDrawer-v1.0.0.apk)
+
+### How to install
+1. Download `AppDrawer-v1.0.0.apk` on your Android device.
+2. Tap the downloaded APK file to open Android's installer.
+3. If prompted, allow installing unknown apps from your browser or file manager, then tap **Install**.
 
 ---
 
@@ -16,7 +31,7 @@ A Pixel Launcher–inspired Android app drawer built with **Jetpack Compose** an
 - **Folder Organization & Full Drag-and-Drop** — Create, rename, edit, and delete folders with 2×2 preview badges and adaptive square open-folder grids (`1×1`, `2×1`, `2×2`, `3×3`, expanding to 4–5 columns for larger folders). Long-press and drag any app onto another app to create a new folder (opening it immediately ready to name), onto an existing folder to add or move it in (with edge auto-scrolling and drop-target highlighting), or outside an open folder to remove it back to the main drawer. Each app belongs to at most one folder, and you can pin folders to the top or sort them alphabetically alongside your apps, with an option to hide foldered apps from the main list.
 - **Alphabetical Main Screen & Drag-and-Drop Inside Folders** — Both apps and folders on the main screen stay strictly alphabetical (with folders either pinned at the top or mixed A–Z with apps), while apps inside open folders support long-press drag-and-drop reordering as well as one-tap A–Z alphabetical sorting from the folder header.
 - **Uniform Pixel Icon Shapes, Fine-Tuned Icon Size & Themed (Monochrome) Icons** — Enforces a consistent mask across both adaptive and legacy non-adaptive icons (`Circle`, `Square`, `Squircle`, `4-sided cookie`, `7-sided cookie`, and `Arch`), defaults to Pixel Launcher icon sizing with an **Icon size** slider (`80%–120%`) in Settings for fine-tuning, and offers an optional Material You **Themed icons** toggle using each app's native monochrome layer with a contrast-aware monochrome fallback.
-- **Fast Search, Auto-Keyboard & Suggestions** — Real-time search bar with instant top-match launch from the keyboard action button, an optional **Always open keyboard** setting that focuses search on launch (and hides the keyboard when scrolling the grid), plus a suggested apps row based on launch frequency and recency.
+- **Fast Search, Acronym / Initials Matching, Auto-Keyboard & Suggestions** — Real-time search bar supporting display-name and acronym/initials queries (e.g., `gm` for Google Maps, `ytm` for YouTube Music, `wa` for WhatsApp, `ps` for Play Store) with relevance ranking and instant top-match launch from the keyboard action button, an optional **Always open keyboard** setting that focuses search on launch (and hides the keyboard when scrolling the grid), plus a suggested apps row based on launch frequency and recency.
 - **A–Z Fast Scroller** — Touch-and-drag side index bar for jumping straight to any letter in the drawer.
 - **"New" Indicator for Recently Installed Apps** — Highlights newly installed user apps (installed within the last 7 days, using zero extra permissions) with a subtle Material 3 `NEW` badge that clears automatically the first time you launch the app (can be toggled in Settings).
 - **Notification Dots, Unread Counts & Custom Dot Colors** — Displays Pixel-style notification dots or unread count badges (`1`–`99+`, including aggregated counts on folders) with selectable dot colors (`Theme`, `Red`, `Orange`, `Yellow`, `Green`, `Blue`, `Purple`, `Pink`) via an opt-in local-only `NotificationListenerService`.
@@ -61,6 +76,9 @@ cd App_Drawer
 ```bash
 # Build debug APK
 ./gradlew :app:assembleDebug
+
+# Build signed release APK (requires local keystore.properties)
+./gradlew :app:assembleRelease
 
 # Install on a connected device
 ./gradlew :app:installDebug

@@ -7,7 +7,9 @@ import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.LaunchRecord
 import com.example.appdrawer.model.NEW_APP_WINDOW_MILLIS
 import com.example.appdrawer.model.NotificationBadgeColor
+import com.example.appdrawer.model.extractSearchInitials
 import com.example.appdrawer.model.isRecentlyInstalledApp
+import com.example.appdrawer.model.searchMatchRank
 import com.example.appdrawer.ui.components.formatNotificationBadgeCount
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -170,5 +172,39 @@ class DrawerBackupTest {
                 nowMillis = now,
             ),
         )
+    }
+
+    @Test
+    fun extractSearchInitials_handlesWordsCamelCaseDigitsAndAcronyms() {
+        assertEquals("gm", extractSearchInitials("Google Maps"))
+        assertEquals("yt", extractSearchInitials("YouTube"))
+        assertEquals("ytm", extractSearchInitials("YouTube Music"))
+        assertEquals("wa", extractSearchInitials("WhatsApp"))
+        assertEquals("1p", extractSearchInitials("1Password"))
+        assertEquals("bn", extractSearchInitials("BBC News"))
+        assertEquals("cg", extractSearchInitials("ChatGPT"))
+        assertEquals("gps", extractSearchInitials("Google Play Store"))
+        assertEquals("wfs", extractSearchInitials("Wi-Fi Settings"))
+    }
+
+    @Test
+    fun searchMatchRank_matchesAndRanksAcronymsRelativeToNameMatches() {
+        // Exact > prefix > word-start > exact acronym > acronym prefix > substring/later-word initials
+        assertTrue(searchMatchRank("Maps", "maps") > searchMatchRank("Google Maps", "maps"))
+        assertTrue(searchMatchRank("Gmail", "gm") > searchMatchRank("Google Maps", "gm"))
+        assertTrue(searchMatchRank("Google Maps", "gm") > searchMatchRank("Google My Business", "gm"))
+        assertTrue(searchMatchRank("Google My Business", "gm") > searchMatchRank("Figma", "gm"))
+
+        // CamelCase and multi-word acronyms
+        assertEquals(3, searchMatchRank("YouTube", "yt"))
+        assertEquals(2, searchMatchRank("YouTube Music", "yt"))
+        assertEquals(3, searchMatchRank("YouTube Music", "ytm"))
+        assertEquals(3, searchMatchRank("WhatsApp", "wa"))
+        assertEquals(3, searchMatchRank("Play Store", "ps"))
+        assertEquals(1, searchMatchRank("Google Play Store", "ps"))
+
+        // Non-matches return 0
+        assertEquals(0, searchMatchRank("Calendar", "gm"))
+        assertEquals(0, searchMatchRank("Maps", ""))
     }
 }

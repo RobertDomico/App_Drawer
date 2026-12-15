@@ -78,6 +78,7 @@ import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.FolderPlacement
 import com.example.appdrawer.model.IconShape
 import com.example.appdrawer.model.NotificationBadgeColor
+import com.example.appdrawer.model.searchMatchRank
 import com.example.appdrawer.model.toComposeShape
 import java.text.Collator
 import kotlin.math.roundToInt
@@ -113,16 +114,21 @@ fun FolderAppPickerSheet(
     }
 
     val displayedApps = remember(allApps, filterQuery, initialSelectedKeys) {
-        val filtered = if (filterQuery.isBlank()) {
-            allApps
+        if (filterQuery.isBlank()) {
+            if (initialSelectedKeys.isNotEmpty()) {
+                allApps.sortedByDescending { it.key in initialSelectedKeys }
+            } else {
+                allApps
+            }
         } else {
             val q = filterQuery.trim()
-            allApps.filter { it.label.contains(q, ignoreCase = true) }
-        }
-        if (filterQuery.isBlank() && initialSelectedKeys.isNotEmpty()) {
-            filtered.sortedByDescending { it.key in initialSelectedKeys }
-        } else {
-            filtered
+            allApps
+                .mapNotNull { app ->
+                    val rank = searchMatchRank(app.label, q)
+                    if (rank > 0) app to rank else null
+                }
+                .sortedByDescending { it.second }
+                .map { it.first }
         }
     }
 
@@ -305,16 +311,21 @@ fun HiddenAppsSheet(
     val initialHidden = rememberSaveable(saver = StringSetSaver) { hiddenAppKeys }
 
     val displayedApps = remember(allApps, filterQuery, initialHidden) {
-        val filtered = if (filterQuery.isBlank()) {
-            allApps
+        if (filterQuery.isBlank()) {
+            if (initialHidden.isNotEmpty()) {
+                allApps.sortedByDescending { it.key in initialHidden }
+            } else {
+                allApps
+            }
         } else {
             val q = filterQuery.trim()
-            allApps.filter { it.label.contains(q, ignoreCase = true) }
-        }
-        if (filterQuery.isBlank() && initialHidden.isNotEmpty()) {
-            filtered.sortedByDescending { it.key in initialHidden }
-        } else {
-            filtered
+            allApps
+                .mapNotNull { app ->
+                    val rank = searchMatchRank(app.label, q)
+                    if (rank > 0) app to rank else null
+                }
+                .sortedByDescending { it.second }
+                .map { it.first }
         }
     }
 

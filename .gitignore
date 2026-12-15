@@ -13,3 +13,13 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Release signing credentials & built APKs (never commit to git)
+/keystore/
+/keystore.properties
+*.jks
+*.keystore
+*.p12
+/release/
+*.apk
+*.aab

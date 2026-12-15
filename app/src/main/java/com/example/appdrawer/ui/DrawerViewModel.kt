@@ -17,6 +17,7 @@ import com.example.appdrawer.model.DrawerSettings
 import com.example.appdrawer.model.FolderPlacement
 import com.example.appdrawer.model.LaunchRecord
 import com.example.appdrawer.model.isRecentlyInstalledApp
+import com.example.appdrawer.model.searchMatchRank
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -673,15 +674,25 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             emptyList()
         } else {
             val matchingFolders = folderItems
-                .filter { it.displayLabel.contains(query, ignoreCase = true) }
-            val matchingApps = visibleApps
-                .filter { it.label.contains(query, ignoreCase = true) }
+                .mapNotNull { folder ->
+                    val rank = searchMatchRank(folder.displayLabel, query)
+                    if (rank > 0) folder to rank else null
+                }
                 .sortedWith(
-                    compareByDescending<AppEntry> { it.label.startsWith(query, ignoreCase = true) }
-                        .thenByDescending { it.label.hasWordStartingWith(query) }
-                        .thenComparator { a, b -> collator.compare(a.label, b.label) },
+                    compareByDescending<Pair<DrawerItem.Folder, Int>> { it.second }
+                        .thenComparator { a, b -> collator.compare(a.first.displayLabel, b.first.displayLabel) },
                 )
-                .map { DrawerItem.App(it) }
+                .map { it.first }
+            val matchingApps = visibleApps
+                .mapNotNull { app ->
+                    val rank = searchMatchRank(app.label, query)
+                    if (rank > 0) app to rank else null
+                }
+                .sortedWith(
+                    compareByDescending<Pair<AppEntry, Int>> { it.second }
+                        .thenComparator { a, b -> collator.compare(a.first.label, b.first.label) },
+                )
+                .map { DrawerItem.App(it.first) }
             matchingApps + matchingFolders
         }
 
@@ -715,13 +726,4 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
     companion object {
         private const val MAX_SUGGESTED_APPS = 8
     }
-}
-
-private fun String.hasWordStartingWith(query: String): Boolean {
-    var index = indexOf(query, ignoreCase = true)
-    while (index >= 0) {
-        if ((index == 0) || !this[index - 1].isLetterOrDigit()) return true
-        index = indexOf(query, startIndex = index + 1, ignoreCase = true)
-    }
-    return false
 }
