@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Real-time stock app drawer overlay (no root, opt-in)** in Drawer Settings: an optional `AccessibilityService` (`StockDrawerInterceptorService`) scoped strictly to your default home launcher that hosts a pre-warmed Jetpack Compose App Drawer directly inside an edge-to-edge `TYPE_ACCESSIBILITY_OVERLAY` window (with in-window Material 3 sheets/dialogs and live `DrawerStorage` sync). Uses a `1×1` `FLAG_WATCH_OUTSIDE_TOUCH` home-screen touch sensor + `Choreographer` frame loop to track Pixel Launcher's rising stock drawer in real time during your normal swipe-up gesture, silently resets the stock drawer underneath once open, and includes a guided setup dialog with Android's "Allow restricted settings" instructions for sideloaded APKs.
+
 ### Changed
 - Relicensed the project from MIT to **GNU General Public License v3.0 (GPLv3)**.
 

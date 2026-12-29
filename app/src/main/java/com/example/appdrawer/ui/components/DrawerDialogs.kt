@@ -1,24 +1,31 @@
 package com.example.appdrawer.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -30,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,17 +45,21 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +68,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,10 +96,163 @@ import com.example.appdrawer.model.toComposeShape
 import java.text.Collator
 import kotlin.math.roundToInt
 
+val LocalInOverlayWindow = staticCompositionLocalOf { false }
+
 private val StringSetSaver: Saver<Set<String>, List<String>> = Saver(
     save = { it.toList() },
     restore = { it.toSet() },
 )
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DrawerBottomSheet(
+    onDismissRequest: () -> Unit,
+    expandedOnly: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (!LocalInOverlayWindow.current) {
+        if (expandedOnly) {
+            val sheetState = rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            )
+            ModalBottomSheet(
+                onDismissRequest = onDismissRequest,
+                sheetState = sheetState,
+                content = content,
+            )
+        } else {
+            ModalBottomSheet(
+                onDismissRequest = onDismissRequest,
+                content = content,
+            )
+        }
+        return
+    }
+
+    BackHandler(onBack = onDismissRequest)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.42f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismissRequest,
+            ),
+    ) {
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .statusBarsPadding()
+                .padding(top = 24.dp)
+                .fillMaxWidth()
+                .widthIn(max = 640.dp)
+                .imePadding()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            tonalElevation = 1.dp,
+            shadowElevation = 8.dp,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                BottomSheetDefaults.DragHandle()
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    content = content,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerAlertDialog(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+) {
+    if (!LocalInOverlayWindow.current) {
+        AlertDialog(
+            onDismissRequest = onDismissRequest,
+            title = title,
+            text = text,
+            confirmButton = confirmButton,
+            dismissButton = dismissButton,
+        )
+        return
+    }
+
+    BackHandler(onBack = onDismissRequest)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.42f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismissRequest,
+            )
+            .imePadding()
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(min = 280.dp, max = 520.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            tonalElevation = 6.dp,
+            shadowElevation = 12.dp,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+            ) {
+                CompositionLocalProvider(
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+                ) {
+                    ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
+                        title()
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                CompositionLocalProvider(
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
+                ) {
+                    ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                        text()
+                    }
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    dismissButton?.invoke()
+                    confirmButton()
+                }
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,10 +269,6 @@ fun FolderAppPickerSheet(
     onDismiss: () -> Unit,
     onConfirm: (name: String, selectedKeys: List<String>) -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
     var folderName by rememberSaveable(initialName) { mutableStateOf(initialName) }
     var filterQuery by rememberSaveable { mutableStateOf("") }
     var selectedKeys by rememberSaveable(initialSelectedKeys, stateSaver = StringSetSaver) {
@@ -132,9 +294,9 @@ fun FolderAppPickerSheet(
         }
     }
 
-    ModalBottomSheet(
+    DrawerBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
+        expandedOnly = true,
     ) {
         Column(
             modifier = Modifier
@@ -303,10 +465,6 @@ fun HiddenAppsSheet(
     onToggleAppHidden: (appKey: String, hidden: Boolean) -> Unit,
     onUnhideAll: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
     var filterQuery by rememberSaveable { mutableStateOf("") }
     val initialHidden = rememberSaveable(saver = StringSetSaver) { hiddenAppKeys }
 
@@ -329,9 +487,9 @@ fun HiddenAppsSheet(
         }
     }
 
-    ModalBottomSheet(
+    DrawerBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
+        expandedOnly = true,
     ) {
         Column(
             modifier = Modifier
@@ -479,7 +637,7 @@ fun AppOptionsSheet(
     uninstallLabel: String? = "Uninstall",
     onUninstall: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    DrawerBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -580,7 +738,7 @@ fun PickFolderSheet(
     onSelectFolder: (AppFolder) -> Unit,
     onCreateNewFolder: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    DrawerBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -670,7 +828,7 @@ fun FolderOptionsSheet(
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    DrawerBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -738,7 +896,7 @@ fun RenameFolderDialog(
     onConfirm: (String) -> Unit,
 ) {
     var name by rememberSaveable(currentName) { mutableStateOf(currentName) }
-    AlertDialog(
+    DrawerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Rename folder") },
         text = {
@@ -774,6 +932,7 @@ fun DrawerSettingsSheet(
     folderCount: Int,
     hiddenAppCount: Int,
     hasNotificationAccess: Boolean,
+    hasAccessibilityAccess: Boolean,
     effectiveColumns: Int = settings.columns,
     effectiveIconSize: Dp = 56.dp,
     isUnfoldedOrLarge: Boolean = false,
@@ -782,16 +941,12 @@ fun DrawerSettingsSheet(
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onOpenNotificationAccessSettings: () -> Unit,
+    onRequestEnableStockDrawerOverride: () -> Unit,
     onUpdateSettings: ((DrawerSettings) -> DrawerSettings) -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
-
-    ModalBottomSheet(
+    DrawerBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
+        expandedOnly = true,
     ) {
         Column(
             modifier = Modifier
@@ -1158,6 +1313,48 @@ fun DrawerSettingsSheet(
                 }
             }
 
+            if (hasAccessibilityAccess) {
+                SettingsSwitchRow(
+                    title = "Replace stock app drawer",
+                    subtitle = "Draw App Drawer directly over your Pixel Launcher stock drawer on swipe-up",
+                    checked = settings.replaceStockDrawer,
+                    onCheckedChange = { checked ->
+                        onUpdateSettings { it.copy(replaceStockDrawer = checked) }
+                    },
+                )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onRequestEnableStockDrawerOverride)
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_swipe_up),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Replace stock app drawer",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
+                            text = "Enable Accessibility overlay to cover Pixel Launcher's stock drawer",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(onClick = onRequestEnableStockDrawerOverride) {
+                        Text("Enable")
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(4.dp))
             HorizontalDivider()
             Spacer(modifier = Modifier.height(4.dp))
@@ -1284,7 +1481,7 @@ fun ConfirmImportBackupDialog(
     val hiddenText =
         "${backup.hiddenAppKeys.size} ${if (backup.hiddenAppKeys.size == 1) "hidden app" else "hidden apps"}"
 
-    AlertDialog(
+    DrawerAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Import backup?") },
         text = {
@@ -1326,6 +1523,51 @@ fun ConfirmImportBackupDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cancel")
+            }
+        },
+    )
+}
+
+@Composable
+fun EnableStockDrawerOverrideDialog(
+    onDismiss: () -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
+) {
+    DrawerAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Replace stock app drawer") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "App Drawer can run an optional Accessibility overlay that tracks your normal home-screen swipe-up in real time and draws App Drawer directly over your Pixel Launcher stock drawer.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    text = "Privacy: the service is scoped to your home launcher and never reads text, passwords, notifications, or content inside other apps.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "Tip for sideloaded APKs: if Android blocks the toggle as a restricted setting, tap App info below → ⋮ → Allow restricted settings, then enable \"App Drawer overlay\" in Accessibility.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onOpenAccessibilitySettings) {
+                Text("Accessibility settings")
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onOpenAppInfo) {
+                    Text("App info")
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
             }
         },
     )

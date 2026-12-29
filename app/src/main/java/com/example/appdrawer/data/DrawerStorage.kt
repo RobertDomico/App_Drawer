@@ -8,6 +8,9 @@ import com.example.appdrawer.model.FolderPlacement
 import com.example.appdrawer.model.IconShape
 import com.example.appdrawer.model.LaunchRecord
 import com.example.appdrawer.model.NotificationBadgeColor
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -47,6 +50,7 @@ class DrawerStorage(context: Context) {
             array.put(obj)
         }
         prefs.edit { putString(KEY_FOLDERS, array.toString()) }
+        notifyDataChanged()
     }
 
     fun loadSettings(): DrawerSettings {
@@ -81,6 +85,7 @@ class DrawerStorage(context: Context) {
             val notificationBadgeColor = runCatching {
                 NotificationBadgeColor.valueOf(badgeColorName)
             }.getOrDefault(NotificationBadgeColor.THEME)
+            val replaceStockDrawer = obj.optBoolean("replaceStockDrawer", true)
             DrawerSettings(
                 columns = columns,
                 folderPlacement = placement,
@@ -94,6 +99,7 @@ class DrawerStorage(context: Context) {
                 showNotificationDots = showNotificationDots,
                 showNotificationCount = showNotificationCount,
                 notificationBadgeColor = notificationBadgeColor,
+                replaceStockDrawer = replaceStockDrawer,
             )
         }.getOrDefault(DrawerSettings())
     }
@@ -112,8 +118,10 @@ class DrawerStorage(context: Context) {
             put("showNotificationDots", settings.showNotificationDots)
             put("showNotificationCount", settings.showNotificationCount)
             put("notificationBadgeColor", settings.notificationBadgeColor.name)
+            put("replaceStockDrawer", settings.replaceStockDrawer)
         }
         prefs.edit { putString(KEY_SETTINGS, obj.toString()) }
+        notifyDataChanged()
     }
 
     fun loadLaunchRecords(): Map<String, LaunchRecord> {
@@ -143,6 +151,7 @@ class DrawerStorage(context: Context) {
             array.put(obj)
         }
         prefs.edit { putString(KEY_LAUNCH_RECORDS, array.toString()) }
+        notifyDataChanged()
     }
 
     fun loadHiddenApps(): Set<String> {
@@ -163,6 +172,7 @@ class DrawerStorage(context: Context) {
             array.put(key)
         }
         prefs.edit { putString(KEY_HIDDEN_APPS, array.toString()) }
+        notifyDataChanged()
     }
 
     companion object {
@@ -171,5 +181,12 @@ class DrawerStorage(context: Context) {
         private const val KEY_SETTINGS = "settings_v1"
         private const val KEY_LAUNCH_RECORDS = "launch_records_v1"
         private const val KEY_HIDDEN_APPS = "hidden_apps_v1"
+
+        private val _dataVersion = MutableStateFlow(0L)
+        val dataVersion: StateFlow<Long> = _dataVersion.asStateFlow()
+
+        private fun notifyDataChanged() {
+            _dataVersion.value += 1L
+        }
     }
 }

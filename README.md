@@ -35,9 +35,10 @@ Requires **Android 16 (API 36) or higher**.
 - **A–Z Fast Scroller** — Touch-and-drag side index bar for jumping straight to any letter in the drawer.
 - **"New" Indicator for Recently Installed Apps** — Highlights newly installed user apps (installed within the last 7 days, using zero extra permissions) with a subtle Material 3 `NEW` badge that clears automatically the first time you launch the app (can be toggled in Settings).
 - **Notification Dots, Unread Counts & Custom Dot Colors** — Displays Pixel-style notification dots or unread count badges (`1`–`99+`, including aggregated counts on folders) with selectable dot colors (`Theme`, `Red`, `Orange`, `Yellow`, `Green`, `Blue`, `Purple`, `Pink`) via an opt-in local-only `NotificationListenerService`.
+- **Optional Real-Time Stock App Drawer Overlay (No Root)** — Opt-in **Replace stock app drawer** `AccessibilityService` (`TYPE_ACCESSIBILITY_OVERLAY`) in Settings (scoped strictly to your default home launcher) that renders a pre-warmed Compose App Drawer overlay directly over Pixel Launcher's stock app drawer as you swipe up on your home screen, tracks the swipe-up in real time via a lightweight `FLAG_WATCH_OUTSIDE_TOUCH` home-screen touch sensor + `Choreographer` frame loop, and silently resets the stock drawer underneath so pulling down reveals your live home screen cleanly.
 - **Hide Specific Apps** — Hide unwanted apps from the drawer and manage or unhide them anytime from Settings.
 - **Configurable Grid, Foldable Adaptive Layout & JSON Backup / Restore** — Choose 4 or 5 base columns on folded phones, automatically expanding to 6–8 columns on unfolded foldables, tablets, and landscape displays (with centered search bar, wider 5-column open folders, 2-column app picker sheets, and full state preservation across fold/unfold changes). Export and import your folders, hidden apps, settings, and suggested app history as a portable `.json` file via Android's Storage Access Framework (zero storage permissions), in addition to Android Auto Backup / device-to-device transfer rules.
-- **Privacy-First Permissions** — No `INTERNET` permission, no storage permissions, and no `QUERY_ALL_PACKAGES`; uses only a scoped `<queries>` declaration for launcher activities, Android's system file picker for optional JSON backups, and an optional local-only `NotificationListenerService` for notification dots.
+- **Privacy-First Permissions** — No `INTERNET` permission, no storage permissions, and no `QUERY_ALL_PACKAGES`; uses only a scoped `<queries>` declaration for launcher/home activities, Android's system file picker for optional JSON backups, an optional local-only `NotificationListenerService` for notification dots, and an optional home-launcher-only `AccessibilityService` for the stock drawer overlay.
 
 ---
 
@@ -111,7 +112,8 @@ app/src/main/java/com/example/appdrawer/
 │   ├── AppRepository.kt                        # Launcher app discovery & uniform-shape icon rendering/caching
 │   ├── DrawerBackup.kt                         # Versioned JSON backup serialization, validation & sanitization
 │   ├── DrawerNotificationListenerService.kt    # Optional local NotificationListenerService for badge dots
-│   └── DrawerStorage.kt                        # Local JSON persistence in SharedPreferences
+│   ├── DrawerStorage.kt                        # Local JSON persistence in SharedPreferences
+│   └── StockDrawerInterceptorService.kt        # Optional home-launcher AccessibilityService real-time Compose overlay
 ├── model/
 │   ├── DrawerModels.kt              # Immutable UI & storage models (AppEntry, AppFolder, DrawerSettings)
 │   └── IconShape.kt                 # Pixel icon shape geometry & Compose/Android Path builders

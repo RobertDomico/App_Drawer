@@ -59,6 +59,7 @@ object DrawerBackupCodec {
                     put("showNotificationDots", sanitizedSettings.showNotificationDots)
                     put("showNotificationCount", sanitizedSettings.showNotificationCount)
                     put("notificationBadgeColor", sanitizedSettings.notificationBadgeColor.name)
+                    put("replaceStockDrawer", sanitizedSettings.replaceStockDrawer)
                 },
             )
             put(
@@ -252,6 +253,10 @@ object DrawerBackupCodec {
                 defaults.showNotificationCount,
             ),
             notificationBadgeColor = badgeColor,
+            replaceStockDrawer = obj.optBoolean(
+                "replaceStockDrawer",
+                defaults.replaceStockDrawer,
+            ),
         )
     }
 

@@ -1,4 +1,6 @@
 <resources>
     <string name="app_name">App Drawer</string>
     <string name="notification_listener_label">App Drawer notification dots</string>
+    <string name="stock_drawer_interceptor_label">App Drawer overlay</string>
+    <string name="stock_drawer_interceptor_description">Draws App Drawer directly over your Pixel Launcher stock app drawer when you swipe up from the home screen. Scoped to your home launcher and never reads text or content from your apps.</string>
 </resources>

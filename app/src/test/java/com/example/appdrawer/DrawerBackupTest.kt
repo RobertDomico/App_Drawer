@@ -58,6 +58,7 @@ class DrawerBackupTest {
                 showNewAppBadge = false,
                 showNotificationCount = true,
                 notificationBadgeColor = NotificationBadgeColor.RED,
+                replaceStockDrawer = false,
             ),
         )
         assertEquals(5, sanitized.columns)
@@ -65,6 +66,7 @@ class DrawerBackupTest {
         assertFalse(sanitized.showNewAppBadge)
         assertTrue(sanitized.showNotificationCount)
         assertEquals(NotificationBadgeColor.RED, sanitized.notificationBadgeColor)
+        assertFalse(sanitized.replaceStockDrawer)
         assertEquals(
             DrawerSettings.MIN_ICON_SIZE_PERCENT,
             DrawerBackupCodec.sanitizeSettings(DrawerSettings(iconSizePercent = 10)).iconSizePercent,

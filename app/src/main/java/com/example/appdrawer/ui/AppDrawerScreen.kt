@@ -2,6 +2,7 @@ package com.example.appdrawer.ui
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
@@ -83,11 +84,13 @@ import com.example.appdrawer.ui.components.AppOptionsSheet
 import com.example.appdrawer.ui.components.ConfirmImportBackupDialog
 import com.example.appdrawer.ui.components.DragOverlayItem
 import com.example.appdrawer.ui.components.DrawerSettingsSheet
+import com.example.appdrawer.ui.components.EnableStockDrawerOverrideDialog
 import com.example.appdrawer.ui.components.FolderAppPickerSheet
 import com.example.appdrawer.ui.components.FolderGridTile
 import com.example.appdrawer.ui.components.FolderOptionsSheet
 import com.example.appdrawer.ui.components.FolderOverlay
 import com.example.appdrawer.ui.components.HiddenAppsSheet
+import com.example.appdrawer.ui.components.LocalInOverlayWindow
 import com.example.appdrawer.ui.components.LocalNotificationBadgeStyle
 import com.example.appdrawer.ui.components.LocalThemedIconPalette
 import com.example.appdrawer.ui.components.NotificationBadgeStyle
@@ -107,6 +110,11 @@ fun AppDrawerScreen(
     onDismissDrawer: () -> Unit,
     onAppLaunched: () -> Unit,
     modifier: Modifier = Modifier,
+    inOverlayWindow: Boolean = false,
+    externalOffsetYPxProvider: () -> Float = { 0f },
+    onBeforeOpenExternalScreen: () -> Unit = {},
+    onExternalExportBackup: (() -> Unit)? = null,
+    onExternalImportBackup: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsState()
     val gridState = rememberLazyGridState()
@@ -235,45 +243,80 @@ fun AppDrawerScreen(
         }
     }
 
-    val exportBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri ->
-        if (uri != null) {
-            coroutineScope.launch {
-                viewModel.exportBackupToUri(uri).fold(
-                    onSuccess = { message ->
-                        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
-                    },
-                    onFailure = { error ->
-                        Toast.makeText(
-                            context,
-                            error.message ?: "Failed to export backup.",
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    },
-                )
+    val hasActivityResultRegistry = LocalActivityResultRegistryOwner.current != null
+    val triggerExportBackup: () -> Unit
+    val triggerImportBackup: () -> Unit
+    if (hasActivityResultRegistry && !inOverlayWindow) {
+        val exportBackupLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/json"),
+        ) { uri ->
+            if (uri != null) {
+                coroutineScope.launch {
+                    viewModel.exportBackupToUri(uri).fold(
+                        onSuccess = { message ->
+                            Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                        },
+                        onFailure = { error ->
+                            Toast.makeText(
+                                context,
+                                error.message ?: "Failed to export backup.",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        },
+                    )
+                }
             }
         }
-    }
 
-    val importBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            coroutineScope.launch {
-                viewModel.readBackupFromUri(uri).fold(
-                    onSuccess = { backup ->
-                        viewModel.showDialog(DrawerDialog.ConfirmImportBackup(backup))
-                    },
-                    onFailure = { error ->
-                        Toast.makeText(
-                            context,
-                            error.message ?: "Failed to read backup file.",
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    },
-                )
+        val importBackupLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.OpenDocument(),
+        ) { uri ->
+            if (uri != null) {
+                coroutineScope.launch {
+                    viewModel.readBackupFromUri(uri).fold(
+                        onSuccess = { backup ->
+                            viewModel.showDialog(DrawerDialog.ConfirmImportBackup(backup))
+                        },
+                        onFailure = { error ->
+                            Toast.makeText(
+                                context,
+                                error.message ?: "Failed to read backup file.",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        },
+                    )
+                }
             }
+        }
+
+        triggerExportBackup = {
+            runCatching {
+                exportBackupLauncher.launch(DrawerBackupCodec.defaultBackupFileName())
+            }.onFailure {
+                Toast.makeText(
+                    context,
+                    "No file picker available on this device.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+        triggerImportBackup = {
+            runCatching {
+                importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+            }.onFailure {
+                Toast.makeText(
+                    context,
+                    "No file picker available on this device.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    } else {
+        triggerExportBackup = {
+            onExternalExportBackup?.invoke()
+        }
+        triggerImportBackup = {
+            onExternalImportBackup?.invoke()
         }
     }
 
@@ -352,9 +395,21 @@ fun AppDrawerScreen(
     var pendingKeyboardOpen by remember { mutableStateOf(state.settings.alwaysOpenKeyboard) }
 
     // Reset pull-down state and schedule auto-keyboard when returning to the drawer
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, inOverlayWindow) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
+                Lifecycle.Event.ON_PAUSE -> {
+                    if (inOverlayWindow) {
+                        settleJob?.cancel()
+                        drawerDragDropState.onDragCancel()
+                        pullDownOffsetPx = 0f
+                        isDismissing = false
+                        scrolledGridDuringGesture = false
+                        focusManager.clearFocus()
+                        keyboardController?.hide()
+                    }
+                }
+
                 Lifecycle.Event.ON_STOP -> {
                     settleJob?.cancel()
                     drawerDragDropState.onDragCancel()
@@ -373,6 +428,10 @@ fun AppDrawerScreen(
                 }
 
                 Lifecycle.Event.ON_RESUME -> {
+                    settleJob?.cancel()
+                    pullDownOffsetPx = 0f
+                    isDismissing = false
+                    scrolledGridDuringGesture = false
                     pendingKeyboardOpen =
                         currentAlwaysOpenKeyboard &&
                             (currentOpenFolderId == null) &&
@@ -509,12 +568,14 @@ fun AppDrawerScreen(
     CompositionLocalProvider(
         LocalThemedIconPalette provides themedPalette,
         LocalNotificationBadgeStyle provides badgeStyle,
+        LocalInOverlayWindow provides inOverlayWindow,
     ) {
+    Box(modifier = modifier.fillMaxSize()) {
     Surface(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                translationY = pullDownOffsetPx
+                translationY = pullDownOffsetPx + externalOffsetYPxProvider().coerceAtLeast(0f)
                 alpha = (1f - pullProgress).coerceIn(0f, 1f)
             }
             .pointerInput(Unit) {
@@ -1017,9 +1078,15 @@ fun AppDrawerScreen(
                     }
                 },
                 onHideApp = { viewModel.hideApp(dialog.app.key) },
-                onAppInfo = { viewModel.openAppInfo(dialog.app) },
+                onAppInfo = {
+                    onBeforeOpenExternalScreen()
+                    viewModel.openAppInfo(dialog.app)
+                },
                 uninstallLabel = uninstallLabel,
-                onUninstall = { viewModel.uninstallApp(dialog.app) },
+                onUninstall = {
+                    onBeforeOpenExternalScreen()
+                    viewModel.uninstallApp(dialog.app)
+                },
             )
         }
 
@@ -1090,6 +1157,7 @@ fun AppDrawerScreen(
                 folderCount = state.folders.size,
                 hiddenAppCount = state.hiddenAppCount,
                 hasNotificationAccess = state.hasNotificationAccess,
+                hasAccessibilityAccess = state.hasAccessibilityAccess,
                 effectiveColumns = layoutSpec.gridColumns,
                 effectiveIconSize = layoutSpec.iconSize,
                 isUnfoldedOrLarge = layoutSpec.isUnfoldedOrLarge,
@@ -1097,30 +1165,37 @@ fun AppDrawerScreen(
                 onManageHiddenApps = {
                     viewModel.showDialog(DrawerDialog.HiddenApps)
                 },
-                onExportBackup = {
-                    runCatching {
-                        exportBackupLauncher.launch(DrawerBackupCodec.defaultBackupFileName())
-                    }.onFailure {
-                        Toast.makeText(
-                            context,
-                            "No file picker available on this device.",
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    }
+                onExportBackup = triggerExportBackup,
+                onImportBackup = triggerImportBackup,
+                onOpenNotificationAccessSettings = {
+                    onBeforeOpenExternalScreen()
+                    viewModel.openNotificationAccessSettings()
                 },
-                onImportBackup = {
-                    runCatching {
-                        importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                    }.onFailure {
-                        Toast.makeText(
-                            context,
-                            "No file picker available on this device.",
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    }
+                onRequestEnableStockDrawerOverride = {
+                    viewModel.showDialog(DrawerDialog.ConfirmEnableStockDrawerOverride)
                 },
-                onOpenNotificationAccessSettings = viewModel::openNotificationAccessSettings,
                 onUpdateSettings = viewModel::updateSettings,
+            )
+        }
+
+        DrawerDialog.ConfirmEnableStockDrawerOverride -> {
+            LaunchedEffect(state.hasAccessibilityAccess) {
+                if (state.hasAccessibilityAccess) {
+                    viewModel.showDialog(DrawerDialog.Settings)
+                }
+            }
+            EnableStockDrawerOverrideDialog(
+                onDismiss = {
+                    viewModel.showDialog(DrawerDialog.Settings)
+                },
+                onOpenAppInfo = {
+                    onBeforeOpenExternalScreen()
+                    viewModel.openOwnAppInfo()
+                },
+                onOpenAccessibilitySettings = {
+                    onBeforeOpenExternalScreen()
+                    viewModel.openAccessibilitySettings()
+                },
             )
         }
 
@@ -1139,6 +1214,7 @@ fun AppDrawerScreen(
         }
 
         null -> Unit
+    }
     }
     }
 }

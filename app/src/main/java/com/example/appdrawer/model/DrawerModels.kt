@@ -55,6 +55,7 @@ data class DrawerSettings(
     val showNotificationDots: Boolean = true,
     val showNotificationCount: Boolean = false,
     val notificationBadgeColor: NotificationBadgeColor = NotificationBadgeColor.THEME,
+    val replaceStockDrawer: Boolean = true,
 ) {
     companion object {
         const val MIN_ICON_SIZE_PERCENT = 80

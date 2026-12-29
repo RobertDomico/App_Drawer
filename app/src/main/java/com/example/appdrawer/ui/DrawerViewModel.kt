@@ -10,6 +10,7 @@ import com.example.appdrawer.data.DrawerBackup
 import com.example.appdrawer.data.DrawerBackupCodec
 import com.example.appdrawer.data.DrawerStorage
 import com.example.appdrawer.data.NotificationBadgeStore
+import com.example.appdrawer.data.StockDrawerInterceptorStore
 import com.example.appdrawer.model.AppEntry
 import com.example.appdrawer.model.AppFolder
 import com.example.appdrawer.model.DrawerItem
@@ -39,6 +40,7 @@ sealed interface DrawerDialog {
     data class PickFolderForApp(val app: AppEntry, val currentFolderId: String?) : DrawerDialog
     data object HiddenApps : DrawerDialog
     data object Settings : DrawerDialog
+    data object ConfirmEnableStockDrawerOverride : DrawerDialog
     data class ConfirmImportBackup(val backup: DrawerBackup) : DrawerDialog
 }
 
@@ -60,6 +62,7 @@ data class DrawerUiState(
     val newAppKeys: Set<String> = emptySet(),
     val notificationCounts: Map<String, Int> = emptyMap(),
     val hasNotificationAccess: Boolean = false,
+    val hasAccessibilityAccess: Boolean = false,
 ) {
     val isSearching: Boolean
         get() = searchQuery.isNotBlank()
@@ -101,17 +104,22 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
     private var launchRecords: MutableMap<String, LaunchRecord> =
         storage.loadLaunchRecords().toMutableMap()
 
+    private var observedDataVersion: Long = DrawerStorage.dataVersion.value
+
     private val _uiState = MutableStateFlow(
         run {
             val cachedApps = repository.getCachedApps()
+            val loadedSettings = storage.loadSettings()
+            StockDrawerInterceptorStore.setUserEnabled(loadedSettings.replaceStockDrawer)
             val initial = DrawerUiState(
                 isLoading = cachedApps.isEmpty(),
                 allApps = cachedApps,
                 folders = loadAndDeduplicateFolders(),
                 hiddenAppKeys = storage.loadHiddenApps(),
-                settings = storage.loadSettings(),
+                settings = loadedSettings,
                 notificationCounts = NotificationBadgeStore.activeCounts.value,
                 hasNotificationAccess = NotificationBadgeStore.isNotificationAccessGranted(application),
+                hasAccessibilityAccess = StockDrawerInterceptorStore.isAccessibilityServiceEnabled(application),
             )
             if (cachedApps.isNotEmpty()) recompute(initial) else initial
         },
@@ -134,6 +142,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
     init {
         refreshApps()
         refreshNotificationAccess()
+        refreshAccessibilityAccess()
         viewModelScope.launch {
             NotificationBadgeStore.activeCounts.collect { counts ->
                 _uiState.update { state ->
@@ -150,6 +159,44 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
                 }
             }
         }
+        viewModelScope.launch {
+            StockDrawerInterceptorStore.isConnected.collect { connected ->
+                if (connected) {
+                    _uiState.update { state -> state.copy(hasAccessibilityAccess = true) }
+                } else {
+                    refreshAccessibilityAccess()
+                }
+            }
+        }
+        viewModelScope.launch {
+            DrawerStorage.dataVersion.collect { version ->
+                if (version != observedDataVersion) {
+                    observedDataVersion = version
+                    reloadPersistedState()
+                }
+            }
+        }
+    }
+
+    fun reloadPersistedState() {
+        val loadedSettings = storage.loadSettings()
+        val loadedFolders = loadAndDeduplicateFolders()
+        val loadedHidden = storage.loadHiddenApps()
+        launchRecords = storage.loadLaunchRecords().toMutableMap()
+        StockDrawerInterceptorStore.setUserEnabled(loadedSettings.replaceStockDrawer)
+        _uiState.update { state ->
+            recompute(
+                state.copy(
+                    folders = loadedFolders,
+                    hiddenAppKeys = loadedHidden,
+                    settings = loadedSettings,
+                ),
+            )
+        }
+    }
+
+    private fun markLocalStorageWrite() {
+        observedDataVersion = DrawerStorage.dataVersion.value
     }
 
     fun refreshNotificationAccess() {
@@ -165,6 +212,22 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openNotificationAccessSettings() {
         NotificationBadgeStore.openNotificationAccessSettings(getApplication())
+    }
+
+    fun refreshAccessibilityAccess() {
+        val context = getApplication<Application>()
+        val enabled = StockDrawerInterceptorStore.isAccessibilityServiceEnabled(context)
+        _uiState.update { state ->
+            state.copy(hasAccessibilityAccess = enabled)
+        }
+    }
+
+    fun openAccessibilitySettings() {
+        StockDrawerInterceptorStore.openAccessibilitySettings(getApplication())
+    }
+
+    fun openOwnAppInfo() {
+        StockDrawerInterceptorStore.openOwnAppInfo(getApplication())
     }
 
     fun refreshApps(clearIcons: Boolean = false) {
@@ -205,6 +268,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             lastLaunchedAt = now,
         )
         storage.saveLaunchRecords(launchRecords)
+        markLocalStorageWrite()
         _uiState.update { state ->
             recompute(
                 state.copy(
@@ -286,6 +350,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.value.hiddenAppKeys - appKey
         }
         storage.saveHiddenApps(updated)
+        markLocalStorageWrite()
         _uiState.update { state ->
             recompute(state.copy(hiddenAppKeys = updated))
         }
@@ -293,6 +358,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun unhideAllApps() {
         storage.saveHiddenApps(emptySet())
+        markLocalStorageWrite()
         _uiState.update { state ->
             recompute(state.copy(hiddenAppKeys = emptySet()))
         }
@@ -502,6 +568,8 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
     fun updateSettings(transform: (DrawerSettings) -> DrawerSettings) {
         val updated = transform(_uiState.value.settings)
         storage.saveSettings(updated)
+        markLocalStorageWrite()
+        StockDrawerInterceptorStore.setUserEnabled(updated.replaceStockDrawer)
         _uiState.update { state ->
             recompute(state.copy(settings = updated))
         }
@@ -570,8 +638,10 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
     fun applyBackup(backup: DrawerBackup): String {
         storage.saveFolders(backup.folders)
         storage.saveSettings(backup.settings)
+        StockDrawerInterceptorStore.setUserEnabled(backup.settings.replaceStockDrawer)
         storage.saveHiddenApps(backup.hiddenAppKeys)
         storage.saveLaunchRecords(backup.launchRecords)
+        markLocalStorageWrite()
 
         launchRecords = backup.launchRecords.toMutableMap()
         _uiState.update { state ->
@@ -595,6 +665,7 @@ class DrawerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun persistFolders(folders: List<AppFolder>) {
         storage.saveFolders(folders)
+        markLocalStorageWrite()
     }
 
     private fun recompute(state: DrawerUiState): DrawerUiState {
