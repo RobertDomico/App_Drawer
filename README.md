@@ -15,10 +15,10 @@ A Pixel Launcher–inspired Android app drawer built with **Jetpack Compose** an
 Requires **Android 16 (API 36) or higher**.
 
 - **Latest release (recommended):** [Download from GitHub Releases](https://github.com/RobertDomico/App_Drawer/releases/latest)
-- **Direct APK (v1.0.0):** [AppDrawer-v1.0.0.apk](https://github.com/RobertDomico/App_Drawer/releases/download/v1.0.0/AppDrawer-v1.0.0.apk)
+- **Direct APK (v1.1.0):** [AppDrawer-v1.1.0.apk](https://github.com/RobertDomico/App_Drawer/releases/download/v1.1.0/AppDrawer-v1.1.0.apk)
 
 ### How to install
-1. Download `AppDrawer-v1.0.0.apk` on your Android device.
+1. Download `AppDrawer-v1.1.0.apk` on your Android device.
 2. Tap the downloaded APK file to open Android's installer.
 3. If prompted, allow installing unknown apps from your browser or file manager, then tap **Install**.
 
@@ -99,7 +99,7 @@ cd App_Drawer
 - **Drag an app onto an app or folder:** Long-press an app in the drawer grid and drag it onto another app to create a new folder (opened immediately for naming), or onto an existing folder tile to add it (drag near the top or bottom edge to auto-scroll). To remove an app, open the folder and drag the app outside the folder card.
 - **App / Folder options:** Long-press and release an app to add/move it to a folder, hide it, open system App Info, or uninstall it. Long-press a folder to rename, edit apps, or delete it.
 - **Reorder or sort apps in a folder:** Open a folder, then long-press and drag apps within the folder to arrange them in your preferred order, drag an app outside the folder card to remove it, or tap the **A–Z** sort button in the folder header to alphabetize them.
-- **Drawer settings:** Tap the tune/settings icon in the search bar to adjust grid columns, icon shape, themed icons, always-open keyboard, folder placement, suggestions row, hidden apps, and JSON backup export/import.
+- **Drawer settings:** Tap the tune/settings icon in the search bar to adjust grid columns, icon shape, icon size, themed icons, always-open keyboard, folder placement, suggestions row, notification dots, hidden apps, the optional stock app drawer overlay, and JSON backup export/import.
 
 ---
 
